@@ -1,0 +1,9 @@
+{
+    "tailwindCSS.lint.suggestCanonicalClasses": "ignore",
+    "php.problems.exclude": {
+        "/": [
+            "PHP0447",
+            "PHP6613"
+        ]
+    }
+}

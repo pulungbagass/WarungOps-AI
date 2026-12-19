@@ -1,0 +1,380 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../js/**/*.js';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ───────────────── Anti overflow horizontal di semua viewport ───────────────── */
+html,
+body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+@supports (overflow: clip) {
+    html,
+    body {
+        overflow-x: clip;
+    }
+}
+html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: auto;
+}
+
+/* ───────────────── SPA: transisi halaman ───────────────── */
+@keyframes page-enter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes sheet-up {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+@keyframes spin-slow {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+#spa-main-content.page-enter {
+    animation: page-enter 180ms ease-out backwards; /* backwards: tidak meninggalkan transform → elemen fixed di dalam <main> tetap relatif ke viewport */
+}
+html.spa-busy #spa-main-content {
+    opacity: 0.72;
+    transition: opacity 150ms ease;
+}
+
+/* Progress bar tipis di atas layar */
+#spa-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    height: 2.5px;
+    width: 0;
+    opacity: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, #34d399, #10b981 55%, #059669);
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
+    border-radius: 0 2px 2px 0;
+}
+
+/* ───────────────── Loading state tombol (submit form / aksi AI) ───────────────── */
+button[data-loading='true'],
+a[data-loading='true'] {
+    cursor: progress;
+    opacity: 0.8;
+}
+button[data-loading='true']::before,
+a[data-loading='true']::before,
+.btn-spinner::before {
+    content: '';
+    display: inline-block;
+    width: 0.95em;
+    height: 0.95em;
+    margin-right: 0.5em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 9999px;
+    vertical-align: -0.14em;
+    animation: spin-slow 0.7s linear infinite;
+}
+
+/* ───────────────── Utilitas touch & perangkat ───────────────── */
+.touch-target {
+    min-height: 44px;
+    min-width: 44px;
+}
+.pb-safe {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+.scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+    display: none;
+}
+.snap-x-pills {
+    scroll-snap-type: x proximity;
+}
+.snap-x-pills > * {
+    scroll-snap-align: start;
+}
+
+/* Kolom pertama tabel menempel saat scroll horizontal (mobile) */
+.sticky-first-col th:first-child,
+.sticky-first-col td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: inherit;
+}
+.sticky-first-col td:first-child {
+    background: #fff;
+    box-shadow: 1px 0 0 #e2e8f0;
+}
+
+/* Perangkat sentuh: target tap ≥ 44px & font 16px agar iOS tidak auto-zoom saat fokus input */
+@media (pointer: coarse) {
+    main button,
+    main select,
+    .wo-modal button,
+    .wo-modal select,
+    main input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='range']),
+    .wo-modal input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='range']) {
+        min-height: 44px;
+    }
+}
+@media (max-width: 767.98px) {
+    main input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+    .wo-modal input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+    main select,
+    .wo-modal select,
+    main textarea,
+    .wo-modal textarea {
+        font-size: 16px;
+    }
+}
+
+/* ───────────────── Prose ringan untuk Markdown AI (briefing & chat) ───────────────── */
+.prose-ai {
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: #334155;
+    overflow-wrap: anywhere;
+}
+.prose-ai h1,
+.prose-ai h2,
+.prose-ai h3,
+.prose-ai h4 {
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0.9em 0 0.35em;
+    line-height: 1.3;
+}
+.prose-ai h1 { font-size: 1.1rem; }
+.prose-ai h2 { font-size: 1rem; }
+.prose-ai h3,
+.prose-ai h4 { font-size: 0.925rem; }
+.prose-ai p { margin: 0.45em 0; }
+.prose-ai ul,
+.prose-ai ol { margin: 0.45em 0; padding-left: 1.25rem; }
+.prose-ai ul { list-style: disc; }
+.prose-ai ol { list-style: decimal; }
+.prose-ai li { margin: 0.2em 0; }
+.prose-ai strong { color: #0f172a; font-weight: 700; }
+.prose-ai a { color: #047857; text-decoration: underline; }
+.prose-ai table { display: block; overflow-x: auto; font-size: 0.8rem; border-collapse: collapse; max-width: 100%; }
+.prose-ai th,
+.prose-ai td { border: 1px solid #e2e8f0; padding: 0.3rem 0.5rem; }
+.prose-ai code { background: #f1f5f9; border-radius: 0.3rem; padding: 0.05rem 0.3rem; font-size: 0.8em; }
+.prose-ai > :first-child { margin-top: 0; }
+.prose-ai > :last-child { margin-bottom: 0; }
+
+/* ───────────────── Copilot AI persisten ───────────────── */
+#persistent-ai-copilot .copilot-fab {
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    transition: bottom 200ms ease, transform 150ms ease;
+}
+/* Di terminal POS (mobile) bar keranjang menempel di bawah → angkat FAB agar tidak menutupi tombol Bayar */
+@media (max-width: 1023.98px) {
+    body[data-page='pos'] #persistent-ai-copilot .copilot-fab {
+        bottom: calc(5.25rem + env(safe-area-inset-bottom));
+    }
+    /* Toast tidak menimpa bar keranjang di bawah */
+    body[data-page='pos'] .wo-toast-stack {
+        bottom: calc(5.5rem + env(safe-area-inset-bottom)) !important;
+    }
+}
+
+/* ───────────────── Aksesibilitas gerak ───────────────── */
+@media (prefers-reduced-motion: reduce) {
+    #spa-main-content.page-enter,
+    .animate-sheet-up {
+        animation: none !important;
+    }
+    * {
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* ───────────────── Cetak ───────────────── */
+@media print {
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+    .no-print,
+    #persistent-ai-copilot,
+    #spa-progress,
+    .wo-modal {
+        display: none !important;
+    }
+    .thermal-sheet {
+        width: 80mm !important;
+        max-width: 80mm !important;
+        margin: 0 auto !important;
+        padding: 4mm !important;
+        box-shadow: none !important;
+        border: none !important;
+    }
+}
+
+
+/* ───────────────── Finishing pass: consistent interactive feedback ───────────────── */
+:where(button, a[href], input, select, textarea) {
+    -webkit-tap-highlight-color: transparent;
+}
+:where(button, a[href]):focus-visible {
+    outline: 2px solid rgb(16 185 129 / 0.75);
+    outline-offset: 2px;
+}
+:where(button, a[href]) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 150ms;
+    transition-timing-function: ease;
+}
+:where(button, a[href]):active { transform: scale(0.98); }
+:where(button:disabled, a[aria-disabled='true']) { cursor: not-allowed; opacity: 0.6; }
+:where(input, select, textarea) {
+    border-color: #cbd5e1;
+}
+:where(input, select, textarea):focus {
+    border-color: #10b981;
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(16 185 129 / 0.14);
+}
+:where(input, select, textarea)::placeholder { color: #94a3b8; opacity: 1; }
+.table-scroll, .overflow-x-auto {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+.table-scroll::-webkit-scrollbar, .overflow-x-auto::-webkit-scrollbar { height: 6px; }
+.table-scroll::-webkit-scrollbar-thumb, .overflow-x-auto::-webkit-scrollbar-thumb {
+    background: #cbd5e1; border-radius: 999px;
+}
+
+/* Consistent action sizing; coarse pointers retain the larger 44px target below. */
+main button:not([data-compact]), .wo-modal button:not([data-compact]) { min-height: 40px; }
+@media (pointer: coarse) { main button:not([data-compact]), .wo-modal button:not([data-compact]) { min-height: 44px; } }
+
+
+/* ───────────────── Modal standar (di-teleport ke <body>) ───────────────── */
+.wo-modal {
+    position: fixed;
+    top: 0; right: 0; bottom: 0; left: 0;
+    z-index: 80;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+}
+.wo-backdrop {
+    position: fixed;
+    top: 0; right: 0; bottom: 0; left: 0;
+    width: 100%;
+    height: 100vh;   /* cadangan untuk peramban lama */
+    height: 100dvh;  /* menutup penuh atas–bawah, mengikuti toolbar dinamis mobile */
+    min-height: 100%;
+}
+.wo-scroll {
+    position: fixed;
+    top: 0; right: 0; bottom: 0; left: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+.wo-center {
+    display: flex;
+    min-height: 100%;
+    align-items: center;
+    justify-content: center;
+    padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) { .wo-center { padding-left: 1rem; padding-right: 1rem; } }
+
+/* ───────────────── Skeleton loading ───────────────── */
+@keyframes sk-shimmer {
+    0% { background-position: 150% 0; }
+    100% { background-position: -50% 0; }
+}
+.sk {
+    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 45%, #e2e8f0 65%);
+    background-size: 300% 100%;
+    animation: sk-shimmer 1.4s ease-in-out infinite;
+    min-height: 0.75rem;
+}
+.sk-wrap { pointer-events: none; user-select: none; }
+@keyframes section-reveal {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.section-reveal { animation: section-reveal 260ms ease-out backwards; }
+
+/* ───────────────── Status navigasi aktif (digerakkan aria-current → tanpa ganti DOM navbar) ───────────────── */
+#spa-navbar a[data-nav-link][aria-current='page'] {
+    background-color: #ecfdf5;
+    color: #047857;
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px rgb(167 243 208 / 0.8);
+}
+#spa-navbar a[data-nav-kind='sub'][aria-current='page'] {
+    background-color: #ecfdf5;
+    color: #047857;
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px rgb(167 243 208 / 0.8);
+}
+
+/* ───────────────── Header tabel lengket ───────────────── */
+.table-sticky thead th {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background-color: rgb(248 250 252 / 0.96);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 1px 0 #e2e8f0;
+}
+.table-sticky-wrap { max-height: min(70dvh, 38rem); overflow: auto; overscroll-behavior: contain; }
+
+/* ───────────────── Tooltip info (i) ───────────────── */
+.wo-tip { position: relative; display: inline-flex; }
+.wo-tip-box {
+    position: absolute; z-index: 40; bottom: calc(100% + 8px); left: 50%;
+    width: max-content; max-width: min(17rem, 80vw);
+    transform: translateX(-50%);
+    border-radius: 0.75rem; background: #0f172a; color: #f8fafc;
+    padding: 0.55rem 0.75rem; font-size: 0.75rem; line-height: 1.45; font-weight: 500;
+    box-shadow: 0 12px 30px rgb(15 23 42 / 0.3); pointer-events: none;
+}
+.wo-tip-box::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -5px; border: 5px solid transparent; border-top-color: #0f172a; }
+
+/* ───────────────── Responsif: tipografi & spasi kartu ───────────────── */
+@media (max-width: 639.98px) {
+    main h1 { letter-spacing: -0.01em; }
+    main table { font-size: 0.75rem; }
+}
+.pos-compact-btn { min-height: 44px; }
