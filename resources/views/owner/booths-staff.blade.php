@@ -50,6 +50,29 @@
                             <span>·</span>
                             <span>{{ $b->assignments_count }} Kasir</span>
                         </div>
+
+                        {{-- Kasir bertugas saat ini --}}
+                        @php $onDuty = $onDutyByBooth[$b->id] ?? collect(); @endphp
+                        <div class="mt-3 rounded-xl border {{ $onDuty->isNotEmpty() ? 'border-emerald-100 bg-emerald-50/60' : 'border-slate-100 bg-slate-50/70' }} px-3 py-2">
+                            <div class="text-[10px] font-bold uppercase tracking-wider {{ $onDuty->isNotEmpty() ? 'text-emerald-700' : 'text-slate-400' }}">Kasir Bertugas</div>
+                            @if($onDuty->isNotEmpty())
+                                <div class="mt-1 flex flex-wrap gap-1.5">
+                                    @foreach($onDuty as $dutyCashier)
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-800 ring-1 ring-emerald-200/80">
+                                            <span class="relative flex h-2 w-2 shrink-0">
+                                                @if($dutyCashier->isOnline())
+                                                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                                                @endif
+                                                <span class="relative inline-flex h-2 w-2 rounded-full {{ $dutyCashier->isOnline() ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                                            </span>
+                                            <span>{{ $dutyCashier->name }}</span>
+                                        </span>
+                                    @endforeach
+                                </div>
+                            @else
+                                <div class="mt-0.5 text-[11px] text-slate-400">Belum ada kasir online</div>
+                            @endif
+                        </div>
                     </div>
 
                     <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
@@ -102,7 +125,29 @@
                             ];
                         @endphp
                         <tr class="hover:bg-slate-50">
-                            <td class="px-4 py-3 font-bold text-slate-900">{{ $c->name }}</td>
+                            <td class="px-4 py-3">
+                                <div class="font-bold text-slate-900">{{ $c->name }}</div>
+                                @if($c->isOnline())
+                                    <div class="mt-1 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200/70">
+                                        <span class="relative flex h-2 w-2 shrink-0">
+                                            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                                            <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+                                        </span>
+                                        <span>Online</span>
+                                        @if($c->activeBooth)
+                                            <span class="font-semibold text-emerald-800/80">· {{ $c->activeBooth->code }}</span>
+                                        @endif
+                                    </div>
+                                @else
+                                    <div class="mt-1 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                        <span class="h-2 w-2 shrink-0 rounded-full bg-slate-400"></span>
+                                        <span>Offline</span>
+                                        @if($c->last_seen_at)
+                                            <span class="font-normal text-slate-400">· {{ $c->last_seen_at->diffForHumans() }}</span>
+                                        @endif
+                                    </div>
+                                @endif
+                            </td>
                             <td class="px-4 py-3 text-slate-600">{{ $c->email }}</td>
                             <td class="px-4 py-3 whitespace-nowrap" x-data="pinCell({{ $c->id }}, @js($c->hasRevealablePin()), @js($c->name), '{{ route('owner.cashiers.pin', $c) }}')" @blur.window="hide()">
                                 <div class="inline-flex items-center gap-1">

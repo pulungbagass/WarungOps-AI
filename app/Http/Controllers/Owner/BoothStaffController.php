@@ -27,13 +27,25 @@ class BoothStaffController extends Controller
             ->orderBy('code')
             ->get();
 
-        $cashiers = User::with(['assignedBooths', 'boothAssignments'])
+        $cashiers = User::with(['assignedBooths', 'boothAssignments', 'activeBooth'])
             ->where('created_by', $owner->id)
             ->whereHas('role', fn ($q) => $q->where('name', Role::CASHIER))
             ->orderBy('name')
             ->get();
 
-        return view('owner.booths-staff', compact('booths', 'cashiers'));
+        $onDutyByBooth = [];
+        foreach ($booths as $booth) {
+            $onDutyByBooth[$booth->id] = $cashiers->filter(function (User $c) use ($booth): bool {
+                $assignedToBooth = $c->boothAssignments->contains('booth_id', $booth->id);
+                $activeHereToday = (int) $c->active_booth_id === (int) $booth->id
+                    && $c->last_seen_at !== null
+                    && $c->last_seen_at->isToday();
+
+                return ($assignedToBooth && $c->isOnline()) || $activeHereToday;
+            })->values();
+        }
+
+        return view('owner.booths-staff', compact('booths', 'cashiers', 'onDutyByBooth'));
     }
 
     public function storeBooth(Request $request): RedirectResponse

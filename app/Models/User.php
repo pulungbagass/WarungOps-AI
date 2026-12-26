@@ -28,6 +28,8 @@ class User extends Authenticatable
         'pin_encrypted',
         'is_active',
         'last_login_at',
+        'last_seen_at',
+        'active_booth_id',
     ];
 
     protected $hidden = [
@@ -44,6 +46,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
+            'last_seen_at' => 'datetime',
         ];
     }
 
@@ -178,6 +181,17 @@ class User extends Authenticatable
         }
 
         return Hash::check($plainPin, $stored);
+    }
+
+    public function activeBooth(): BelongsTo
+    {
+        return $this->belongsTo(Booth::class, 'active_booth_id');
+    }
+
+    public function isOnline(int $minutes = 5): bool
+    {
+        return $this->last_seen_at !== null
+            && $this->last_seen_at->greaterThanOrEqualTo(now()->subMinutes($minutes));
     }
 
     public function effectiveOwnerId(): int

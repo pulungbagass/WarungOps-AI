@@ -45,6 +45,7 @@
         'chevron_left' => 'M15.75 19.5L8.25 12l7.5-7.5',
         'menu' => 'M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5',
         'opname' => 'M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z',
+        'sparkles' => 'M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z',
         'close' => 'M6 18L18 6M6 6l12 12',
     ];
     $svg = fn (string $name, string $cls = 'h-[18px] w-[18px]') => '<svg class="'.$cls.' shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'.$icons[$name].'"/></svg>';
@@ -52,6 +53,7 @@
     // Navigasi utama owner
     $ownerNav = $isOwner ? [
         ['href' => route('owner.dashboard'), 'match' => ['owner.dashboard'], 'full' => 'Dashboard', 'icon' => 'home'],
+        ['href' => route('owner.par_levels.index'), 'match' => ['owner.par_levels.*'], 'full' => 'AI Par Level Stok', 'icon' => 'sparkles'],
         ['href' => route('owner.warehouse.index'), 'match' => ['owner.warehouse.*'], 'full' => 'Gudang Utama', 'icon' => 'cube'],
         ['href' => route('owner.menus.index'), 'match' => ['owner.menus.*'], 'full' => 'Menu & Resep', 'icon' => 'book'],
         ['href' => route('owner.booths.index'), 'match' => ['owner.booths.*'], 'full' => 'Booth & Kasir', 'icon' => 'users'],
@@ -382,16 +384,22 @@
                     </div>
 
                     <template x-for="(m, i) in $store.aiCopilot.messages" :key="i">
-                        <div :class="m.role === 'user' ? 'flex justify-end' : 'justify-start'">
-                            <div x-show="m.role === 'user'" class="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-emerald-600 px-3 py-2 text-white" x-text="m.content"></div>
-                            <div x-show="m.role === 'assistant'" class="prose-ai max-w-[94%] rounded-2xl rounded-bl-md border px-3 py-2"
+                        <div class="min-w-0" :class="m.role === 'user' ? 'flex justify-end' : 'flex justify-start'">
+                            <div x-show="m.role === 'user'" class="max-w-[85%] whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-2xl rounded-br-md bg-emerald-600 px-3 py-2 text-white" x-text="m.content"></div>
+                            <div x-show="m.role === 'assistant'" class="prose-ai min-w-0 max-w-[94%] break-words [overflow-wrap:anywhere] rounded-2xl rounded-bl-md border px-3 py-2"
                                  :class="m.error ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-slate-50'" x-html="m.html"></div>
                         </div>
                     </template>
 
                     <div x-show="$store.aiCopilot.loading" class="flex items-center gap-2 text-xs text-slate-500">
                         <span class="inline-flex gap-1"><span class="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500"></span><span class="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:120ms]"></span><span class="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:240ms]"></span></span>
-                        Memeriksa data toko…
+                        <span x-text="$store.aiCopilot.statusLabel"></span>
+                    </div>
+                    <div x-show="$store.aiCopilot.typingMsgIndex !== null" x-cloak class="flex justify-end">
+                        <button type="button" @click="$store.aiCopilot.skipTyping()"
+                                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900">
+                            Tampilkan Langsung
+                        </button>
                     </div>
                 </div>
 
@@ -407,13 +415,65 @@
         </div>
     @endif
 
+    {{-- ═════════ Owner-Only Stacked Floating Alarm Pop-ups (NO fullscreen modal, hidden on print) ═════════ --}}
+    @if($isOwner)
+        <div id="owner-alarm-stack" data-turbo-permanent x-data
+             class="no-print pointer-events-none fixed top-16 right-3 z-[115] flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2.5 sm:right-5 sm:w-96"
+             aria-live="assertive" aria-atomic="false">
+            <template x-for="alarm in $store.alarms.items" :key="alarm.id">
+                <div x-show="true"
+                     x-transition:enter="transition ease-out duration-250"
+                     x-transition:enter-start="opacity-0 translate-x-6 scale-95"
+                     x-transition:enter-end="opacity-100 translate-x-0 scale-100"
+                     x-transition:leave="transition ease-in duration-180"
+                     x-transition:leave-start="opacity-100 translate-x-0 scale-100"
+                     x-transition:leave-end="opacity-0 translate-x-6 scale-95"
+                     class="pointer-events-auto rounded-2xl border border-amber-300 bg-white p-4 shadow-2xl shadow-amber-900/15 ring-1 ring-amber-500/20"
+                     role="alert">
+                    <div class="flex items-start gap-3">
+                        <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-base">⏰</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">Pengingat Ops</span>
+                                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600" x-text="alarm.booth_code"></span>
+                            </div>
+                            <h4 class="mt-1.5 text-sm font-bold text-slate-900 leading-snug" x-text="alarm.title"></h4>
+                            <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600" x-text="alarm.content"></p>
+                            <div class="mt-1 text-[10px] font-semibold text-amber-700" x-text="alarm.remind_at_label"></div>
+                        </div>
+                    </div>
+                    <div class="mt-3 grid grid-cols-3 gap-1.5 border-t border-slate-100 pt-2.5">
+                        <button type="button"
+                                @click="$store.alarms.snooze(alarm.id)"
+                                :disabled="!!$store.alarms.busyIds[alarm.id]"
+                                class="min-h-[36px] rounded-xl border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 active:scale-95 disabled:opacity-50">
+                            Nanti
+                        </button>
+                        <button type="button"
+                                @click="$store.alarms.acknowledge(alarm.id)"
+                                :disabled="!!$store.alarms.busyIds[alarm.id]"
+                                class="min-h-[36px] rounded-xl bg-emerald-600 px-2 text-xs font-bold text-white transition hover:bg-emerald-700 active:scale-95 disabled:opacity-50">
+                            Ok
+                        </button>
+                        <button type="button"
+                                @click="$store.alarms.view(alarm)"
+                                class="min-h-[36px] rounded-xl border border-amber-200 bg-amber-50 px-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100 active:scale-95">
+                            Lihat
+                        </button>
+                    </div>
+                </div>
+            </template>
+        </div>
+    @endif
+
     {{-- ═════════ Smooth Toast global (success · warning · error · info) ═════════ --}}
     <div class="wo-toast-stack no-print pointer-events-none fixed inset-x-0 z-[120] flex flex-col items-center gap-2 px-3 sm:items-end sm:px-5"
          style="bottom: calc(1rem + env(safe-area-inset-bottom));" aria-live="polite" aria-atomic="false">
         <template x-for="t in $store.toast.items" :key="t.id">
             <div x-data="{ shown: false }" x-init="$nextTick(() => requestAnimationFrame(() => shown = true))"
-                 :class="shown ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-3 scale-95'"
+                 :class="[shown ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-3 scale-95', t.onClick ? 'cursor-pointer hover:bg-slate-50' : '']"
                  @mouseenter="$store.toast.pause(t)" @mouseleave="$store.toast.resume(t)"
+                 @click="if (t.onClick) { t.onClick(); $store.toast.dismiss(t.id); }"
                  class="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border bg-white p-3.5 shadow-xl shadow-slate-900/10 ring-1 ring-black/5 transition duration-200 ease-out sm:w-96"
                  :style="{ borderColor: t.type === 'success' ? '#a7f3d0' : (t.type === 'error' ? '#fecdd3' : (t.type === 'warning' ? '#fde68a' : '#bae6fd')) }"
                  role="status">
@@ -424,7 +484,7 @@
                     <div x-show="t.title" class="text-xs font-bold text-slate-900" x-text="t.title"></div>
                     <div class="break-words text-[13px] font-medium leading-snug text-slate-700" x-text="t.message"></div>
                 </div>
-                <button type="button" @click="$store.toast.dismiss(t.id)" class="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700" data-compact aria-label="Tutup notifikasi">&times;</button>
+                <button type="button" @click.stop="$store.toast.dismiss(t.id)" class="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700" data-compact aria-label="Tutup notifikasi">&times;</button>
             </div>
         </template>
     </div>

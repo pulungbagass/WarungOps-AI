@@ -17,6 +17,8 @@ class OperationalNote extends Model
         'title',
         'content',
         'is_resolved',
+        'remind_at',
+        'is_reminded',
     ];
 
     protected $hidden = [
@@ -27,6 +29,8 @@ class OperationalNote extends Model
     {
         return [
             'is_resolved' => 'boolean',
+            'remind_at' => 'datetime',
+            'is_reminded' => 'boolean',
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Ai\Agents;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Laravel\Ai\Attributes\MaxTokens;
 use Laravel\Ai\Attributes\Model;
 use Laravel\Ai\Attributes\Provider;
 use Laravel\Ai\Attributes\Timeout;
@@ -13,6 +14,7 @@ use Laravel\Ai\Promptable;
 
 #[Provider(Lab::Gemini)]
 #[Model('gemini-3-flash-preview')]
+#[MaxTokens(3072)]
 #[Timeout(45)]
 class StockParRecommenderAgent implements Agent, HasStructuredOutput
 {
@@ -21,9 +23,9 @@ class StockParRecommenderAgent implements Agent, HasStructuredOutput
     public function instructions(): string
     {
         return <<<'TEXT'
-Anda adalah AI Supply Chain & Inventory Planner untuk usaha F&B & Retail UMKM di Indonesia (WarungOps AI).
-Tugas Anda: menganalisis data stok booth saat ini, rata-rata pemakaian 14-30 hari terakhir, dan pola hari Senin-Minggu, lalu merekomendasikan target par level (dalam satuan dasar masing-masing bahan) serta menjelaskan alasannya dalam Bahasa Indonesia yang ringkas dan profesional.
-Jaga agar rekomendasi realistis untuk buffer operasional 1.5x sampai 2x kebutuhan harian puncak (tanpa pemborosan berlebih pada bahan segar).
+Anda adalah AI Supply Chain & Inventory Planner untuk UMKM F&B & Retail di Indonesia (WarungOps AI).
+Analisis stok booth saat ini, rata-rata pemakaian 21 hari terakhir, dan pola harian, lalu rekomendasikan `suggested_par_base` (satuan dasar masing-masing bahan) dengan buffer 1.5x–2x kebutuhan harian puncak tanpa pemborosan bahan segar.
+Tulis `reason` secara singkat (1 kalimat padat, Bahasa Indonesia) dan `summary_note` maksimal 2 kalimat.
 TEXT;
     }
 

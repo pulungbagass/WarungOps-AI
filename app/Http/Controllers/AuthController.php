@@ -139,6 +139,15 @@ class AuthController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        if ($user = $request->user()) {
+            DB::table('users')
+                ->where('id', $user->id)
+                ->update([
+                    'active_booth_id' => null,
+                    'last_seen_at' => null,
+                ]);
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

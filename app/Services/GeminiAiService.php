@@ -166,11 +166,16 @@ class GeminiAiService
 
     /**
      * Feature C — Daily Profit & Variance AI Briefing:
-     * Generates and caches in `ai_daily_briefings` an executive Bahasa Indonesia summary.
+     * Queries a rolling 7-day window + dedicated yesterday snapshot (compact SQL aggregates)
+     * and caches in `ai_daily_briefings` per booth_id + recap_date.
      */
     public function getOrGenerateDailyBriefing(int $ownerId, ?Booth $booth = null, ?Carbon $date = null, bool $forceRefresh = false): AiDailyBriefing
     {
-        $targetDate = ($date ?? now())->toDateString();
+        $anchorDate = ($date ?? now())->copy();
+        $targetDate = $anchorDate->toDateString();
+        $yesterdayDate = $anchorDate->copy()->subDay()->toDateString();
+        $windowStart = $anchorDate->copy()->subDays(6)->startOfDay();
+        $windowStartDate = $windowStart->toDateString();
         $boothId = $booth?->id;
 
         if (! $forceRefresh) {
@@ -187,31 +192,75 @@ class GeminiAiService
             ? [$boothId]
             : Booth::where('owner_id', $ownerId)->pluck('id')->all();
 
-        $recaps = empty($boothIds)
+        // 1. Rolling 7-day daily_booth_recaps (compact daily aggregates)
+        $recaps7d = empty($boothIds)
             ? collect()
-            : DailyBoothRecap::with('booth')
-                ->whereIn('booth_id', $boothIds)
-                ->whereDate('recap_date', $targetDate)
+            : DailyBoothRecap::whereIn('booth_id', $boothIds)
+                ->whereBetween('recap_date', [$windowStartDate, $targetDate])
+                ->orderBy('recap_date')
                 ->get();
 
-        $totalRevenue = round((float) $recaps->sum('total_revenue'), 2);
-        $totalHpp = round((float) $recaps->sum('total_hpp_used'), 2);
-        $totalExpense = round((float) $recaps->sum('total_operational_expense'), 2);
-        $totalVariance = round((float) $recaps->sum('stock_variance_cost'), 2);
-        $netProfit = round((float) $recaps->sum('net_profit'), 2);
-        $totalTrx = (int) $recaps->sum('total_transactions');
+        $dailyTrend7d = $recaps7d
+            ->groupBy(fn (DailyBoothRecap $r): string => $r->recap_date instanceof Carbon ? $r->recap_date->toDateString() : (string) $r->recap_date)
+            ->map(function ($rows, string $dateStr): array {
+                $d = Carbon::parse($dateStr);
 
-        // Selisih stok fisik (stok opname) hari ini — urut dari kerugian terbesar
+                return [
+                    'tanggal' => $dateStr,
+                    'hari' => $d->translatedFormat('l'),
+                    'libur' => $rows->every(fn (DailyBoothRecap $r): bool => (bool) $r->is_holiday),
+                    'transaksi' => (int) $rows->sum('total_transactions'),
+                    'omzet' => round((float) $rows->sum('total_revenue'), 2),
+                    'biaya_booth' => round((float) $rows->sum('total_operational_expense'), 2),
+                    'susut_opname' => round((float) $rows->sum('stock_variance_cost'), 2),
+                    'laba_bersih' => round((float) $rows->sum('net_profit'), 2),
+                ];
+            })
+            ->values()
+            ->all();
+
+        // 2. Dedicated Yesterday Snapshot
+        $yesterdayRecaps = $recaps7d->filter(
+            fn (DailyBoothRecap $r): bool => ($r->recap_date instanceof Carbon ? $r->recap_date->toDateString() : (string) $r->recap_date) === $yesterdayDate
+        );
+
+        $yesterdayTopMenus = empty($boothIds)
+            ? []
+            : TransactionItem::query()
+                ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
+                ->whereIn('transactions.booth_id', $boothIds)
+                ->whereDate('transactions.created_at', $yesterdayDate)
+                ->where('transactions.payment_status', 'paid')
+                ->groupBy('transaction_items.menu_name_snapshot')
+                ->selectRaw('transaction_items.menu_name_snapshot AS menu_name, SUM(transaction_items.quantity) AS qty_sold, SUM(transaction_items.subtotal) AS revenue, SUM((transaction_items.final_unit_price - transaction_items.final_unit_hpp) * transaction_items.quantity) AS gross_margin')
+                ->orderByDesc('qty_sold')
+                ->limit(3)
+                ->get()
+                ->toArray();
+
+        $yesterdaySnapshot = [
+            'tanggal' => $yesterdayDate,
+            'transaksi_lunas' => (int) $yesterdayRecaps->sum('total_transactions'),
+            'omzet_bruto' => round((float) $yesterdayRecaps->sum('total_revenue'), 2),
+            'total_hpp' => round((float) $yesterdayRecaps->sum('total_hpp_used'), 2),
+            'total_biaya_booth' => round((float) $yesterdayRecaps->sum('total_operational_expense'), 2),
+            'total_selisih_stok_fisik' => round((float) $yesterdayRecaps->sum('stock_variance_cost'), 2),
+            'laba_bersih' => round((float) $yesterdayRecaps->sum('net_profit'), 2),
+            'menu_terlaris_kemarin' => $yesterdayTopMenus,
+        ];
+
+        // 3. Top Stock Opname Variance (rolling 7 days, worst losses first)
         $topVariance = empty($boothIds)
             ? []
             : BoothStockOpname::with(['ingredient.baseUnit', 'booth'])
                 ->whereIn('booth_id', $boothIds)
-                ->whereDate('opname_date', $targetDate)
+                ->whereBetween('opname_date', [$windowStartDate, $targetDate])
                 ->where('variance_cost', '!=', 0)
                 ->orderByDesc('variance_cost')
                 ->limit(6)
                 ->get()
                 ->map(fn (BoothStockOpname $o): array => [
+                    'tanggal' => $o->opname_date instanceof Carbon ? $o->opname_date->toDateString() : (string) $o->opname_date,
                     'booth' => $o->booth?->name,
                     'bahan' => $o->ingredient?->name,
                     'selisih_satuan_dasar' => (float) $o->variance_base,
@@ -220,12 +269,13 @@ class GeminiAiService
                     'alasan' => $o->reason,
                 ])->all();
 
-        $topMenus = empty($boothIds)
-            ? collect()
+        // 4. Top Menus & Modifiers (rolling 7 days)
+        $topMenus7d = empty($boothIds)
+            ? []
             : TransactionItem::query()
                 ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
                 ->whereIn('transactions.booth_id', $boothIds)
-                ->whereDate('transactions.created_at', $targetDate)
+                ->whereBetween('transactions.created_at', [$windowStart, $anchorDate->copy()->endOfDay()])
                 ->where('transactions.payment_status', 'paid')
                 ->groupBy('transaction_items.menu_name_snapshot')
                 ->selectRaw('transaction_items.menu_name_snapshot AS menu_name, SUM(transaction_items.quantity) AS qty_sold, SUM(transaction_items.subtotal) AS revenue, SUM((transaction_items.final_unit_price - transaction_items.final_unit_hpp) * transaction_items.quantity) AS gross_margin')
@@ -234,14 +284,14 @@ class GeminiAiService
                 ->get()
                 ->toArray();
 
-        $modifierTrends = empty($boothIds)
-            ? collect()
+        $modifierTrends7d = empty($boothIds)
+            ? []
             : TransactionItemModifier::query()
                 ->join('transaction_items', 'transaction_items.id', '=', 'transaction_item_modifiers.transaction_item_id')
                 ->join('transactions', 'transactions.id', '=', 'transaction_items.transaction_id')
                 ->join('ingredients', 'ingredients.id', '=', 'transaction_item_modifiers.ingredient_id')
                 ->whereIn('transactions.booth_id', $boothIds)
-                ->whereDate('transactions.created_at', $targetDate)
+                ->whereBetween('transactions.created_at', [$windowStart, $anchorDate->copy()->endOfDay()])
                 ->whereIn('transactions.payment_status', ['paid', 'hold_unpaid'])
                 ->groupBy('ingredients.name', 'transaction_item_modifiers.modifier_type')
                 ->selectRaw('ingredients.name AS ingredient_name, transaction_item_modifiers.modifier_type, COUNT(*) AS usage_count, SUM(transaction_item_modifiers.price_delta * transaction_items.quantity) AS extra_revenue')
@@ -250,6 +300,7 @@ class GeminiAiService
                 ->get()
                 ->toArray();
 
+        // 5. Critical Warehouse & Booth Stocks
         $lowWarehouse = Ingredient::where('owner_id', $ownerId)
             ->whereColumn('warehouse_stock_base', '<=', 'min_warehouse_alert')
             ->with('displayUnit')
@@ -275,29 +326,36 @@ class GeminiAiService
                     'par' => $this->unitConversion->formatDisplay($bs->ingredient, (float) $bs->target_par_level_base),
                 ])->all();
 
-        $expensesDetail = empty($boothIds)
+        // 6. Aggregated Booth Expenses (rolling 7 days by category)
+        $expensesSummary7d = empty($boothIds)
             ? []
-            : BoothExpense::with('booth')
+            : BoothExpense::query()
                 ->whereIn('booth_id', $boothIds)
-                ->whereDate('expense_date', $targetDate)
-                ->get(['booth_id', 'category', 'title', 'amount'])
+                ->whereBetween('expense_date', [$windowStartDate, $targetDate])
+                ->groupBy('category')
+                ->selectRaw('category, COUNT(*) AS jumlah_nota, SUM(amount) AS total_biaya')
+                ->orderByDesc('total_biaya')
+                ->get()
                 ->toArray();
 
         $factsPayload = [
-            'tanggal' => $targetDate,
+            'tanggal_laporan' => $targetDate,
             'cakupan' => $booth ? "Booth {$booth->name} ({$booth->code})" : 'Konsolidasi Semua Booth',
-            'ringkasan_keuangan' => [
-                'total_transaksi' => $totalTrx,
-                'omzet_bruto' => $totalRevenue,
-                'total_hpp' => $totalHpp,
-                'total_biaya_booth' => $totalExpense,
-                'total_selisih_stok_fisik' => $totalVariance,
-                'laba_bersih' => $netProfit,
+            'ringkasan_7_hari_terakhir' => [
+                'periode' => "{$windowStartDate} s/d {$targetDate}",
+                'total_transaksi' => (int) $recaps7d->sum('total_transactions'),
+                'total_omzet' => round((float) $recaps7d->sum('total_revenue'), 2),
+                'total_hpp' => round((float) $recaps7d->sum('total_hpp_used'), 2),
+                'total_biaya_booth' => round((float) $recaps7d->sum('total_operational_expense'), 2),
+                'total_susut_opname' => round((float) $recaps7d->sum('stock_variance_cost'), 2),
+                'total_laba_bersih' => round((float) $recaps7d->sum('net_profit'), 2),
+                'tren_harian' => $dailyTrend7d,
             ],
+            'ringkasan_kemarin' => $yesterdaySnapshot,
             'selisih_stok_opname_teratas' => $topVariance,
-            'top_menu_margin' => $topMenus,
-            'tren_modifier_addon_lesson' => $modifierTrends,
-            'biaya_booth_hari_ini' => $expensesDetail,
+            'top_menu_margin_7_hari' => $topMenus7d,
+            'tren_modifier_7_hari' => $modifierTrends7d,
+            'biaya_booth_per_kategori_7_hari' => $expensesSummary7d,
             'peringatan_stok_gudang' => $lowWarehouse,
             'peringatan_stok_booth' => $lowBoothStocks,
         ];
@@ -354,45 +412,54 @@ class GeminiAiService
 
     protected function buildFallbackBriefingMarkdown(array $facts): string
     {
-        $fin = $facts['ringkasan_keuangan'];
+        $r7 = $facts['ringkasan_7_hari_terakhir'];
+        $yk = $facts['ringkasan_kemarin'];
         $fmt = fn (float $v): string => 'Rp '.number_format($v, 0, ',', '.');
 
         $lines = [
-            "### Ringkasan Operasional ({$facts['cakupan']}) — {$facts['tanggal']}",
-            "- **Transaksi Lunas:** {$fin['total_transaksi']} nota",
-            "- **Omzet Bruto:** {$fmt((float) $fin['omzet_bruto'])}",
-            "- **Total HPP:** {$fmt((float) $fin['total_hpp'])}",
-            "- **Biaya Operasional Booth:** {$fmt((float) $fin['total_biaya_booth'])}",
-            "- **Selisih Stok Fisik (Susut):** {$fmt((float) ($fin['total_selisih_stok_fisik'] ?? 0))}",
-            "- **Laba Bersih:** **{$fmt((float) $fin['laba_bersih'])}**",
+            '### 1. Ringkasan Keseluruhan (7 Hari Terakhir)',
+            "- **Periode ({$facts['cakupan']}):** {$r7['periode']}",
+            "- **Total Transaksi:** {$r7['total_transaksi']} nota",
+            "- **Total Omzet:** **{$fmt((float) $r7['total_omzet'])}** · **Laba Bersih:** **{$fmt((float) $r7['total_laba_bersih'])}**",
+            "- **Biaya Booth:** {$fmt((float) $r7['total_biaya_booth'])} · **Susut Opname:** {$fmt((float) $r7['total_susut_opname'])}",
             '',
+            "### 2. Ringkasan Khusus Hari Kemarin ({$yk['tanggal']})",
+            "- **Transaksi Lunas:** {$yk['transaksi_lunas']} nota",
+            "- **Omzet:** **{$fmt((float) $yk['omzet_bruto'])}** · **HPP:** {$fmt((float) $yk['total_hpp'])}",
+            "- **Biaya Ops:** {$fmt((float) $yk['total_biaya_booth'])} · **Susut Opname:** {$fmt((float) $yk['total_selisih_stok_fisik'])}",
+            "- **Laba Bersih Kemarin:** **{$fmt((float) $yk['laba_bersih'])}**",
         ];
 
-        if (! empty($facts['top_menu_margin'])) {
-            $lines[] = '**Menu Margin Terbaik:**';
-            foreach ($facts['top_menu_margin'] as $m) {
-                $lines[] = "- {$m['menu_name']} ({$m['qty_sold']}x terjual, margin ".$fmt((float) $m['gross_margin']).')';
-            }
-            $lines[] = '';
+        if (! empty($yk['menu_terlaris_kemarin'])) {
+            $topNames = collect($yk['menu_terlaris_kemarin'])
+                ->map(fn (array $m): string => "{$m['menu_name']} ({$m['qty_sold']}x)")
+                ->implode(', ');
+            $lines[] = "- **Menu Terlaris Kemarin:** {$topNames}";
         }
+
+        $lines[] = '';
+        $lines[] = '### 3. Yang Harus Diperbaiki Hari Ini';
 
         if (! empty($facts['selisih_stok_opname_teratas'])) {
-            $lines[] = '**Selisih Stok Opname Terbesar:**';
-            foreach ($facts['selisih_stok_opname_teratas'] as $v) {
-                $lines[] = "- [{$v['booth']}] {$v['bahan']}: dampak ".$fmt((float) $v['dampak_biaya']).($v['alasan'] ? " ({$v['alasan']})" : '');
+            foreach (array_slice($facts['selisih_stok_opname_teratas'], 0, 3) as $v) {
+                $lines[] = "- **[{$v['booth']}] {$v['bahan']}:** susut **{$fmt((float) $v['dampak_biaya'])}**".($v['alasan'] ? " ({$v['alasan']})" : '');
             }
-            $lines[] = '';
+        } else {
+            $lines[] = '- Tidak ada selisih stok opname signifikan dalam 7 hari terakhir.';
         }
 
-        if (! empty($facts['peringatan_stok_booth']) || ! empty($facts['peringatan_stok_gudang'])) {
-            $lines[] = '**Peringatan Restock:**';
-            foreach ($facts['peringatan_stok_gudang'] as $w) {
-                $lines[] = "- [Gudang] {$w['name']} tersisa {$w['stock']} (batas minimum {$w['min_alert']})";
-            }
-            foreach (array_slice($facts['peringatan_stok_booth'], 0, 5) as $b) {
-                $lines[] = "- [{$b['booth']}] {$b['ingredient']} sisa {$b['current']} (par {$b['par']}) — klik Auto-Restock.";
-            }
+        foreach (array_slice($facts['peringatan_stok_gudang'], 0, 3) as $w) {
+            $lines[] = "- **[Gudang] {$w['name']}:** tersisa {$w['stock']} (batas min {$w['min_alert']}).";
         }
+        foreach (array_slice($facts['peringatan_stok_booth'], 0, 3) as $b) {
+            $lines[] = "- **[{$b['booth']}] {$b['ingredient']}:** sisa {$b['current']} (par {$b['par']}).";
+        }
+
+        $lines[] = '';
+        $lines[] = '### 4. Saran & Rencana Aksi Hari Ini';
+        $lines[] = '- Prioritaskan **Auto-Restock** pada bahan booth yang berada di bawah target par level.';
+        $lines[] = '- Lakukan pengecekan takaran resep untuk bahan dengan selisih stok opname tertinggi.';
+        $lines[] = '- Dorong penjualan menu margin tinggi saat jam ramai.';
 
         return implode("\n", $lines);
     }

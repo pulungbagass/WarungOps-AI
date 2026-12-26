@@ -10,6 +10,7 @@ use App\Http\Controllers\Owner\CopilotController;
 use App\Http\Controllers\Owner\DashboardController as OwnerDashboardController;
 use App\Http\Controllers\Owner\MenuController as OwnerMenuController;
 use App\Http\Controllers\Owner\OperationalNoteController;
+use App\Http\Controllers\Owner\ParLevelController;
 use App\Http\Controllers\Owner\ReportController;
 use App\Http\Controllers\Owner\WarehouseController;
 use App\Http\Controllers\SemanticSearchController;
@@ -40,6 +41,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/ai-briefing/generate', [OwnerDashboardController::class, 'generateBriefing'])->middleware('throttle:10,1')->name('ai.briefing');
         Route::post('/booths/{booth}/ai-par-recommend', [OwnerDashboardController::class, 'recommendParLevels'])->middleware('throttle:10,1')->name('ai.par.recommend');
         Route::post('/ai-copilot/chat', [CopilotController::class, 'chat'])->middleware('throttle:10,1')->name('ai.copilot.chat');
+        Route::get('/par-levels', [ParLevelController::class, 'index'])->name('par_levels.index');
         Route::post('/booth-stocks/{boothStock}/apply-par', [OwnerDashboardController::class, 'applyParLevel'])->name('ai.par.apply');
         Route::post('/booths/{booth}/apply-all-par', [OwnerDashboardController::class, 'applyAllParLevels'])->name('ai.par.apply_all');
 
@@ -73,11 +75,16 @@ Route::middleware('auth')->group(function (): void {
         Route::put('/cashiers/{cashier}', [BoothStaffController::class, 'updateCashier'])->name('cashiers.update');
         Route::get('/cashiers/{cashier}/pin', [BoothStaffController::class, 'revealPin'])->middleware('throttle:40,1')->name('cashiers.pin');
 
-        // Operational Notes (Semantic Vector Indexed)
+        // Operational Notes (Semantic Vector Indexed & Optional Alarm Reminders)
         Route::get('/notes', [OperationalNoteController::class, 'index'])->name('notes.index');
         Route::post('/notes', [OperationalNoteController::class, 'store'])->name('notes.store');
+        Route::put('/notes/{note}', [OperationalNoteController::class, 'update'])->name('notes.update');
         Route::post('/notes/{note}/toggle', [OperationalNoteController::class, 'toggleResolve'])->name('notes.toggle');
         Route::delete('/notes/{note}', [OperationalNoteController::class, 'destroy'])->name('notes.destroy');
+
+        Route::get('/operational-notes/due-alarms', [OperationalNoteController::class, 'dueAlarms'])->name('notes.due_alarms');
+        Route::post('/operational-notes/{note}/snooze', [OperationalNoteController::class, 'snooze'])->name('notes.snooze');
+        Route::post('/operational-notes/{note}/acknowledge', [OperationalNoteController::class, 'acknowledge'])->name('notes.acknowledge');
     });
 
     // =========================================================================

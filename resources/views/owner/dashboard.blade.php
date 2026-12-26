@@ -148,41 +148,69 @@
     {{-- Main Grid: AI Daily Briefing + Weekly Recap --}}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {{-- AI Daily Briefing --}}
-        <div class="lg:col-span-5 rounded-2xl border border-emerald-200 bg-gradient-to-br from-white to-emerald-50/40 p-4 sm:p-5 shadow-2xs flex flex-col">
+        <div class="lg:col-span-5 min-w-0 w-full overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-br from-white to-emerald-50/40 p-4 sm:p-5 shadow-2xs flex flex-col">
             <div class="mb-3 flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
+                <div class="min-w-0 flex-1">
                     <div class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
                         <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
                         Gemini AI Daily Briefing
                     </div>
                     <h2 class="text-base sm:text-lg mt-1.5 font-bold text-slate-900">Ringkasan Profit & Varians Harian</h2>
-                    <p class="text-[11px] text-slate-500" x-text="briefingMeta"></p>
+                    <p class="text-[11px] text-slate-500 break-words" x-text="$store.aiTasks.briefing.meta || briefingMeta"></p>
                 </div>
-                <button type="button"
-                        @click="generateBriefing()"
-                        :disabled="briefingLoading"
-                        class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95 disabled:opacity-60"
-                        :data-loading="briefingLoading ? 'true' : null">
-                    <span x-show="!briefingLoading">Buat / Perbarui AI</span>
-                    <span x-show="briefingLoading">Menganalisis...</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button"
+                            x-show="$store.aiTasks.briefing.typing"
+                            x-cloak
+                            @click="$store.aiTasks.skipBriefingTyping()"
+                            class="inline-flex min-h-[38px] items-center rounded-xl border border-emerald-200 bg-white px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50">
+                        Tampilkan Langsung
+                    </button>
+                    <button type="button"
+                            @click="generateBriefing()"
+                            :disabled="$store.aiTasks.briefing.loading"
+                            class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95 disabled:opacity-60"
+                            :data-loading="$store.aiTasks.briefing.loading ? 'true' : null">
+                        <span x-show="!$store.aiTasks.briefing.loading">Buat / Perbarui AI</span>
+                        <span x-show="$store.aiTasks.briefing.loading" x-text="$store.aiTasks.briefingStatusLabel"></span>
+                    </button>
+                </div>
             </div>
 
-            {{-- Skeleton Loader --}}
-            <div x-show="briefingLoading" x-cloak class="space-y-2.5 py-4 animate-pulse">
-                <div class="h-4 bg-emerald-100 rounded w-3/4"></div>
-                <div class="h-3 bg-slate-200 rounded w-full"></div>
-                <div class="h-3 bg-slate-200 rounded w-5/6"></div>
-                <div class="h-3 bg-slate-200 rounded w-2/3"></div>
-                <div class="h-4 bg-emerald-100 rounded w-1/2 mt-4"></div>
-                <div class="h-3 bg-slate-200 rounded w-4/5"></div>
+            {{-- Progressive Status & Skeleton Loader --}}
+            <div x-show="$store.aiTasks.briefing.loading" x-cloak class="space-y-3 py-4">
+                <div class="inline-flex items-center gap-2 rounded-full bg-emerald-100/80 px-3 py-1 text-xs font-semibold text-emerald-800">
+                    <span class="h-2 w-2 animate-ping rounded-full bg-emerald-600"></span>
+                    <span x-text="$store.aiTasks.briefingStatusLabel"></span>
+                </div>
+                <div class="space-y-2.5 animate-pulse">
+                    <div class="h-4 bg-emerald-100 rounded w-3/4"></div>
+                    <div class="h-3 bg-slate-200 rounded w-full"></div>
+                    <div class="h-3 bg-slate-200 rounded w-5/6"></div>
+                    <div class="h-3 bg-slate-200 rounded w-2/3"></div>
+                </div>
             </div>
 
-            <div x-show="!briefingLoading" class="prose-ai flex-1">
-                <template x-if="briefingHtml">
-                    <div x-html="briefingHtml"></div>
+            <div x-show="!$store.aiTasks.briefing.loading" class="prose-ai min-w-0 w-full flex-1 break-words [overflow-wrap:anywhere]">
+                <template x-if="$store.aiTasks.briefing.html">
+                    <div class="space-y-3">
+                        <div class="relative min-w-0 w-full break-words [overflow-wrap:anywhere] transition-all duration-300"
+                             :class="(!briefingExpanded && !$store.aiTasks.briefing.typing) ? 'max-h-52 overflow-hidden' : ''">
+                            <div class="min-w-0 w-full break-words [overflow-wrap:anywhere]" x-html="$store.aiTasks.briefing.html"></div>
+                            <div x-show="!briefingExpanded && !$store.aiTasks.briefing.typing"
+                                 class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white via-white/85 to-transparent"></div>
+                        </div>
+
+                        <div x-show="!$store.aiTasks.briefing.typing" class="flex justify-end pt-1">
+                            <button type="button"
+                                    @click="briefingExpanded = !briefingExpanded"
+                                    class="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-50 active:scale-95">
+                                <span x-text="briefingExpanded ? 'Lebih Sedikit ↑' : 'Baca Selengkapnya ↓'"></span>
+                            </button>
+                        </div>
+                    </div>
                 </template>
-                <template x-if="!briefingHtml">
+                <template x-if="!$store.aiTasks.briefing.html">
                     <div class="rounded-xl border border-dashed border-emerald-200 bg-white/70 p-4 text-center text-xs text-slate-500">
                         Belum ada briefing tersimpan untuk hari ini ({{ now()->format('d M Y') }}). Klik <strong>Buat / Perbarui AI</strong> untuk analisis Gemini 3 Flash.
                     </div>
@@ -296,135 +324,26 @@
         </div>
     </div>
 
-    {{-- Bottom Row: AI Par-Level Recommender & Inventory Alerts --}}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {{-- Feature B: AI Field Stock & Prep Recommender --}}
-        <div class="lg:col-span-7 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs">
-            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
-                <div class="min-w-0 flex-1">
-                    <h2 class="text-base sm:text-lg font-bold text-slate-900">AI Rekomendasi Par Level Stok Booth</h2>
-                    <p class="mt-0.5 text-xs leading-relaxed text-slate-500">Gemini menganalisis pola penjualan 21 hari terakhir untuk menyarankan stok ideal per booth.</p>
-                </div>
-                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0 shrink-0">
-                    <select x-model="parBoothId" class="min-h-[44px] min-w-0 flex-1 max-w-full sm:w-48 sm:flex-none truncate rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700">
-                        @foreach($booths as $b)
-                            <option value="{{ $b->id }}">{{ $b->code }} — {{ $b->name }}</option>
-                        @endforeach
-                    </select>
-                    <button type="button"
-                            @click="runParRecommender()"
-                            :disabled="parLoading || !parBoothId"
-                            class="min-h-[44px] shrink-0 whitespace-nowrap rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition hover:bg-slate-800 active:scale-95 disabled:opacity-50"
-                            :data-loading="parLoading ? 'true' : null">
-                        <span x-show="!parLoading">Analisis Par AI</span>
-                        <span x-show="parLoading">Menghitung...</span>
-                    </button>
-                </div>
+    {{-- Bottom Row: Inventory Alerts (Gudang & Booth) --}}
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Peringatan Gudang & Booth</h2>
+            <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                <a href="{{ route('owner.par_levels.index') }}" class="text-slate-700 hover:text-emerald-700 hover:underline">Kelola Par Level AI →</a>
+                <a href="{{ route('owner.warehouse.index') }}" class="text-emerald-600 hover:underline">Kelola Gudang →</a>
             </div>
-
-            <template x-if="parResult">
-                <div class="space-y-3 min-w-0">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900">
-                        <span class="min-w-0 flex-1 break-words leading-relaxed" x-text="parResult.summary_note"></span>
-                        <form method="POST" :action="`/owner/booths/${parBoothId}/apply-all-par`" class="shrink-0">
-                            @csrf
-                            <button type="submit" class="w-full sm:w-auto min-h-[38px] shrink-0 whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 active:scale-95 transition">
-                                Terapkan Semua (1-Klik)
-                            </button>
-                        </form>
-                    </div>
-                    <div class="overflow-x-auto max-h-64 rounded-xl border border-slate-100">
-                        <table class="w-full min-w-[540px] text-xs">
-                            <thead class="bg-slate-50/80">
-                                <tr class="border-b border-slate-200 text-left text-[11px] font-semibold text-slate-500 uppercase">
-                                    <th class="px-3 py-2">Bahan</th>
-                                    <th class="px-2.5 py-2 text-right whitespace-nowrap">Par Saat Ini</th>
-                                    <th class="px-2.5 py-2 text-right whitespace-nowrap">Saran AI</th>
-                                    <th class="px-3 py-2">Alasan Gemini AI</th>
-                                    <th class="px-3 py-2 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                <template x-for="item in parResult.recommendations" :key="item.booth_stock_id">
-                                    <tr class="hover:bg-slate-50/60">
-                                        <td class="px-3 py-2 font-semibold text-slate-800" x-text="item.ingredient_name"></td>
-                                        <td class="px-2.5 py-2 text-right tabular-nums whitespace-nowrap text-slate-500" x-text="item.current_par_display"></td>
-                                        <td class="px-2.5 py-2 text-right tabular-nums whitespace-nowrap font-bold text-emerald-700" x-text="item.suggested_par_display"></td>
-                                        <td class="px-3 py-2 text-[11px] leading-relaxed text-slate-600 max-w-[16rem] break-words" x-text="item.reason"></td>
-                                        <td class="px-3 py-2 text-right whitespace-nowrap">
-                                            <form method="POST" :action="`/owner/booth-stocks/${item.booth_stock_id}/apply-par`">
-                                                @csrf
-                                                <button type="submit" class="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-emerald-100 hover:text-emerald-800">
-                                                    Terapkan
-                                                </button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </template>
-
-            <template x-if="!parResult">
-                @if($aiSuggestedStocks->isNotEmpty())
-                    <div class="space-y-2 min-w-0">
-                        <div class="text-xs font-semibold text-slate-600">Saran Par Level AI Tersimpan:</div>
-                        <div class="overflow-x-auto max-h-56 rounded-xl border border-slate-100">
-                            <table class="w-full min-w-[460px] text-xs">
-                                <thead class="bg-slate-50/80">
-                                    <tr class="border-b border-slate-200 text-left text-[11px] text-slate-500 uppercase">
-                                        <th class="px-3 py-2">Booth</th>
-                                        <th class="px-2.5 py-2">Bahan</th>
-                                        <th class="px-2.5 py-2 text-right whitespace-nowrap">Par Sekarang</th>
-                                        <th class="px-2.5 py-2 text-right whitespace-nowrap">Saran AI</th>
-                                        <th class="px-3 py-2 text-right">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100 tabular-nums">
-                                    @foreach($aiSuggestedStocks as $s)
-                                        <tr class="hover:bg-slate-50/60">
-                                            <td class="px-3 py-2 text-slate-500 whitespace-nowrap">{{ $s['booth_name'] }}</td>
-                                            <td class="px-2.5 py-2 font-semibold text-slate-800">{{ $s['ingredient_name'] }}</td>
-                                            <td class="px-2.5 py-2 text-right whitespace-nowrap">{{ $s['current_par_display'] }}</td>
-                                            <td class="px-2.5 py-2 text-right font-bold text-emerald-700 whitespace-nowrap">{{ $s['ai_suggested_display'] }}</td>
-                                            <td class="px-3 py-2 text-right whitespace-nowrap">
-                                                <form method="POST" action="{{ route('owner.ai.par.apply', $s['id']) }}">
-                                                    @csrf
-                                                    <button type="submit" class="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100">Terapkan</button>
-                                                </form>
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                @else
-                    <div class="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                        Pilih booth lalu klik <strong>Analisis Par AI</strong> untuk mendapatkan rekomendasi target stok par level berbasis riwayat transaksi.
-                    </div>
-                @endif
-            </template>
         </div>
 
-        {{-- Alerts Panel --}}
-        <div class="lg:col-span-5 min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="text-base sm:text-lg font-bold text-slate-900">Peringatan Gudang & Booth</h2>
-                <a href="{{ route('owner.warehouse.index') }}" class="text-xs font-semibold text-emerald-600 hover:underline">Kelola Gudang →</a>
-            </div>
-
-            <div>
-                <h3 class="text-base sm:text-lg font-bold uppercase tracking-wider text-rose-600 mb-2">Stok Gudang Utama Menipis</h3>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="min-w-0">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-rose-600 mb-2">Stok Gudang Utama Menipis</h3>
                 @forelse($lowWarehouseItems as $w)
-                    <div class="flex items-center justify-between rounded-xl bg-rose-50/70 border border-rose-100 px-3 py-2 mb-1.5 text-xs">
-                        <div>
+                    <div class="flex items-center justify-between gap-2 rounded-xl bg-rose-50/70 border border-rose-100 px-3 py-2 mb-1.5 text-xs">
+                        <div class="min-w-0 truncate">
                             <span class="font-semibold text-slate-800">{{ $w['name'] }}</span>
                             <span class="text-[11px] text-slate-500 ml-1">({{ $w['sku'] }})</span>
                         </div>
-                        <div class="text-right tabular-nums whitespace-nowrap">
+                        <div class="text-right tabular-nums whitespace-nowrap shrink-0">
                             <span class="font-bold text-rose-700">{{ $w['stock_display'] }}</span>
                             <span class="block text-[10px] text-slate-500">Min: {{ $w['alert_display'] }}</span>
                         </div>
@@ -436,16 +355,16 @@
                 @endforelse
             </div>
 
-            <div>
-                <h3 class="text-base sm:text-lg font-bold uppercase tracking-wider text-amber-600 mb-2">Stok Booth Di Bawah Par Level</h3>
-                <div class="max-h-48 overflow-y-auto space-y-1.5">
+            <div class="min-w-0">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-amber-600 mb-2">Stok Booth Di Bawah Par Level</h3>
+                <div class="max-h-56 overflow-y-auto space-y-1.5">
                     @forelse($lowBoothStocks as $b)
-                        <div class="flex items-center justify-between rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2 text-xs">
-                            <div>
-                                <div class="font-semibold text-slate-800">{{ $b['ingredient_name'] }}</div>
-                                <div class="text-[10px] text-slate-500">{{ $b['booth_name'] }}</div>
+                        <div class="flex items-center justify-between gap-2 rounded-xl bg-amber-50/70 border border-amber-100 px-3 py-2 text-xs">
+                            <div class="min-w-0 truncate">
+                                <div class="font-semibold text-slate-800 truncate">{{ $b['ingredient_name'] }}</div>
+                                <div class="text-[10px] text-slate-500 truncate">{{ $b['booth_name'] }}</div>
                             </div>
-                            <div class="text-right tabular-nums whitespace-nowrap">
+                            <div class="text-right tabular-nums whitespace-nowrap shrink-0">
                                 <span class="font-bold text-amber-800">{{ $b['current_display'] }}</span>
                                 <span class="block text-[10px] text-slate-500">Par: {{ $b['par_display'] }}</span>
                             </div>
@@ -585,10 +504,18 @@
             selectedBoothId: cfg.selectedBoothId,
             briefingHtml: @json($briefingHtml),
             briefingMeta: @json($briefing ? "Model: {$briefing->model_used} · Diperbarui pukul ".$briefing->updated_at->format('H:i') : 'Belum digenerate hari ini'),
-            briefingLoading: false,
-            parBoothId: {{ $booths->first()?->id ?? 'null' }},
-            parLoading: false,
-            parResult: null,
+            briefingExpanded: false,
+
+            init() {
+                this.briefingExpanded = false;
+                const tasks = Alpine.store('aiTasks');
+                if (tasks) {
+                    tasks.initBriefingFromServer(this.briefingHtml, this.briefingMeta, this.selectedBoothId);
+                    if (tasks.briefing.typing) {
+                        this.briefingExpanded = true;
+                    }
+                }
+            },
 
             // Pilih minggu ISO dari <input type="week"> → navigasi SPA tanpa reload
             goWeek(value) {
@@ -601,45 +528,9 @@
                 if (window.WarungOps) { window.WarungOps.visit(url); } else { window.location.href = url; }
             },
 
-            async generateBriefing() {
-                this.briefingLoading = true;
-                try {
-                    const res = await fetch(cfg.briefingUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': cfg.csrfToken,
-                        },
-                        body: JSON.stringify({ booth_id: this.selectedBoothId })
-                    });
-                    const data = await res.json();
-                    if (res.ok) {
-                        this.briefingHtml = data.html;
-                        this.briefingMeta = `Model: ${data.model_used} · Diperbarui pukul ${data.updated_at}`;
-                    }
-                } finally {
-                    this.briefingLoading = false;
-                }
-            },
-
-            async runParRecommender() {
-                if (!this.parBoothId) return;
-                this.parLoading = true;
-                try {
-                    const res = await fetch(`/owner/booths/${this.parBoothId}/ai-par-recommend`, {
-                        method: 'POST',
-                        headers: {
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': cfg.csrfToken,
-                        }
-                    });
-                    if (res.ok) {
-                        this.parResult = await res.json();
-                    }
-                } finally {
-                    this.parLoading = false;
-                }
+            generateBriefing() {
+                this.briefingExpanded = true;
+                Alpine.store('aiTasks')?.startBriefing(cfg.briefingUrl, this.selectedBoothId);
             }
         };
     }

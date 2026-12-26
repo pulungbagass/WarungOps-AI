@@ -66,7 +66,7 @@ class CopilotService
             ? "Konteks: Owner sedang fokus pada booth \"{$focusBooth->name}\" (booth_id {$focusBooth->id}). Gunakan booth_id tersebut pada tool kecuali Owner meminta booth lain atau semua booth.\n"
             : '';
 
-        return $context.$focus."Tanggal hari ini: ".now()->translatedFormat('l, d F Y').".\nPertanyaan Owner: ".$message;
+        return $context.$focus."Waktu server saat ini: ".now()->timezone('Asia/Jakarta')->translatedFormat('l, d F Y H:i')." WIB.\nPertanyaan Owner: ".$message;
     }
 
     protected function render(string $markdown): string

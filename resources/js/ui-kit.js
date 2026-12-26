@@ -19,7 +19,14 @@ export function registerUi(Alpine) {
             const dup = this.items.find((t) => t.message === text && t.type === kind);
             if (dup) { this.restart(dup); return dup.id; }
 
-            const item = { id: ++toastSeq, type: kind, message: text, title: options.title || '', timer: null };
+            const item = {
+                id: ++toastSeq,
+                type: kind,
+                message: text,
+                title: options.title || '',
+                onClick: typeof options.onClick === 'function' ? options.onClick : null,
+                timer: null,
+            };
             this.items.push(item);
             if (this.items.length > 4) this.dismiss(this.items[0].id);
             this.restart(item, options.duration);

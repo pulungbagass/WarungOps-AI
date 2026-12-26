@@ -187,7 +187,7 @@ class DatabaseSeeder extends Seeder
         // ====================================================================
         $ingredientsSeed = [
             ['sku' => 'BHN-AYAM', 'name' => 'Ayam Fillet Dada', 'item_type' => 'raw_material', 'description' => 'Daging ayam fillet segar tanpa tulang.', 'base' => 'gr', 'display' => 'kg', 'wh_stock' => 45000, 'min_alert' => 10000, 'avg_cost' => 55.00, 'addon_price' => 6000, 'par' => 6000, 'cur_ratio' => 0.65],
-            ['sku' => 'BHN-SAPI', 'name' => 'Daging Sapi Iris', 'item_type' => 'raw_material', 'description' => 'Daging sapi segar untuk soto, bakso urat, dan nasi goreng.', 'base' => 'gr', 'display' => 'kg', 'wh_stock' => 6000, 'min_alert' => 8000, 'avg_cost' => 125.00, 'addon_price' => 10000, 'par' => 3000, 'cur_ratio' => 0.50], // Sengaja alert kritis
+            ['sku' => 'BHN-SAPI', 'name' => 'Daging Sapi Iris', 'item_type' => 'raw_material', 'description' => 'Daging sapi segar untuk soto, bakso urat, dan nasi goreng.', 'base' => 'gr', 'display' => 'kg', 'wh_stock' => 6000, 'min_alert' => 8000, 'avg_cost' => 125.00, 'addon_price' => 10000, 'par' => 3000, 'cur_ratio' => 0.50],
             ['sku' => 'BHN-MIE', 'name' => 'Mie Telor Keriting', 'item_type' => 'raw_material', 'description' => 'Mie telor kenyal produksi rumahan, 1 bks = 200 gr.', 'base' => 'gr', 'display' => 'bks', 'wh_stock' => 32000, 'min_alert' => 6000, 'avg_cost' => 25.00, 'addon_price' => 4000, 'custom_unit' => ['bks' => 200], 'par' => 4000, 'cur_ratio' => 0.60],
             ['sku' => 'BHN-BERAS', 'name' => 'Beras Pandan Wangi', 'item_type' => 'raw_material', 'description' => 'Beras pulen wangi untuk nasi putih dan nasi goreng.', 'base' => 'gr', 'display' => 'kg', 'wh_stock' => 80000, 'min_alert' => 15000, 'avg_cost' => 16.00, 'addon_price' => 5000, 'par' => 10000, 'cur_ratio' => 0.85],
             ['sku' => 'BHN-BAKSO', 'name' => 'Bakso Sapi Halus', 'item_type' => 'addon_item', 'description' => 'Bakso sapi kenyal siap rebus isi daging sapi asli.', 'base' => 'pcs', 'display' => 'pcs', 'wh_stock' => 400, 'min_alert' => 80, 'avg_cost' => 1800.00, 'addon_price' => 4000, 'par' => 60, 'cur_ratio' => 0.70],
@@ -202,7 +202,7 @@ class DatabaseSeeder extends Seeder
             ['sku' => 'BHN-BUMBU-ST', 'name' => 'Bumbu Soto Kuning', 'item_type' => 'raw_material', 'description' => 'Pasta bumbu soto ayam kunyit jahe serai.', 'base' => 'gr', 'display' => 'gr', 'wh_stock' => 4000, 'min_alert' => 800, 'avg_cost' => 65.00, 'addon_price' => 0, 'par' => 500, 'cur_ratio' => 0.95],
             ['sku' => 'BHN-SOUN', 'name' => 'Soun Kaca', 'item_type' => 'raw_material', 'description' => 'Soun kering untuk pelengkap soto ayam.', 'base' => 'gr', 'display' => 'bks', 'wh_stock' => 6000, 'min_alert' => 1000, 'avg_cost' => 30.00, 'addon_price' => 2000, 'custom_unit' => ['bks' => 250], 'par' => 750, 'cur_ratio' => 0.80],
             ['sku' => 'BHN-DIMSUM', 'name' => 'Dimsum Ayam Jamur (Mentah)', 'item_type' => 'raw_material', 'description' => 'Dimsum ayam beku siap kukus satuan pcs.', 'base' => 'pcs', 'display' => 'pcs', 'wh_stock' => 300, 'min_alert' => 60, 'avg_cost' => 2200.00, 'addon_price' => 4000, 'par' => 60, 'cur_ratio' => 0.70],
-            ['sku' => 'BHN-KOPI', 'name' => 'Kopi Espresso House Blend', 'item_type' => 'raw_material', 'description' => 'Biji kopi arabika-robusta 70:30, 1 bks = 500 gr.', 'base' => 'gr', 'display' => 'bks', 'wh_stock' => 1500, 'min_alert' => 2500, 'avg_cost' => 180.00, 'addon_price' => 5000, 'custom_unit' => ['bks' => 500], 'par' => 1500, 'cur_ratio' => 0.60], // Sengaja alert kritis
+            ['sku' => 'BHN-KOPI', 'name' => 'Kopi Espresso House Blend', 'item_type' => 'raw_material', 'description' => 'Biji kopi arabika-robusta 70:30, 1 bks = 500 gr.', 'base' => 'gr', 'display' => 'bks', 'wh_stock' => 1500, 'min_alert' => 2500, 'avg_cost' => 180.00, 'addon_price' => 5000, 'custom_unit' => ['bks' => 500], 'par' => 1500, 'cur_ratio' => 0.60],
             ['sku' => 'BHN-SUSU', 'name' => 'Susu UHT Full Cream', 'item_type' => 'raw_material', 'description' => 'Susu cair full cream untuk kopi susu dan matcha.', 'base' => 'ml', 'display' => 'L', 'wh_stock' => 48000, 'min_alert' => 8000, 'avg_cost' => 19.00, 'addon_price' => 4000, 'par' => 6000, 'cur_ratio' => 0.75],
             ['sku' => 'BHN-AREN', 'name' => 'Sirup Gula Aren Organik', 'item_type' => 'raw_material', 'description' => 'Gula aren cair murni untuk minuman kopi & teh.', 'base' => 'ml', 'display' => 'L', 'wh_stock' => 15000, 'min_alert' => 2500, 'avg_cost' => 30.00, 'addon_price' => 3000, 'par' => 2000, 'cur_ratio' => 0.80],
             ['sku' => 'BHN-MATCHA', 'name' => 'Bubuk Matcha Jepang', 'item_type' => 'raw_material', 'description' => 'Bubuk teh hijau matcha grade kuliner.', 'base' => 'gr', 'display' => 'gr', 'wh_stock' => 3500, 'min_alert' => 700, 'avg_cost' => 260.00, 'addon_price' => 5000, 'par' => 500, 'cur_ratio' => 0.85],
@@ -576,7 +576,7 @@ class DatabaseSeeder extends Seeder
         }
 
         // ====================================================================
-        // 8. HISTORI 21 HARI TRANSAKSI, PENGELUARAN & REKAP HARIAN
+        // 8. HISTORI 21 HARI HINGGA TANGGAL SEKARANG (2026-12-06 s/d 2026-12-26)
         // ====================================================================
         if (Transaction::count() === 0) {
             $menuList = array_values($menus);
@@ -603,7 +603,8 @@ class DatabaseSeeder extends Seeder
                 ['cat' => 'retribution_other', 'title' => 'Iuran kebersihan & parkir harian', 'min' => 5000, 'max' => 15000],
             ];
 
-            $startDate = now()->subDays(20)->startOfDay();
+            $today = Carbon::today();
+            $startDate = $today->copy()->subDays(20)->startOfDay();
 
             for ($dayOffset = 0; $dayOffset <= 20; $dayOffset++) {
                 $currentDay = $startDate->copy()->addDays($dayOffset);
@@ -676,8 +677,8 @@ class DatabaseSeeder extends Seeder
             $this->seedSampleTransaction($booths['BOOTH-01'], $cashiers['siti@warungops.id'], $menus['MNU-KOPSU'], 2, null, $units['pcs'], now()->subMinutes(10), 'hold_unpaid', 'Meja 07 - Ibu Rina', 'dine_in');
             $this->seedSampleTransaction($booths['BOOTH-03'], $cashiers['dewi@warungops.id'], $menus['MNU-GEPREK'], 1, $ingredients['BHN-SAMBAL'], $units['gr'], now()->subMinutes(15), 'hold_unpaid', 'Antrean #12 - Dimas', 'takeaway');
 
-            $recapService->syncDailyRecap($booths['BOOTH-01'], now());
-            $recapService->syncDailyRecap($booths['BOOTH-03'], now());
+            $recapService->syncDailyRecap($booths['BOOTH-01'], $today);
+            $recapService->syncDailyRecap($booths['BOOTH-03'], $today);
         }
 
         // ====================================================================
@@ -709,7 +710,7 @@ class DatabaseSeeder extends Seeder
                 }
 
                 if (! empty($opnameItems)) {
-                    app(BoothStockService::class)->recordStockOpname($booth, $owner, $opnameItems, now()->toDateString());
+                    app(BoothStockService::class)->recordStockOpname($booth, $owner, $opnameItems, Carbon::today()->toDateString());
                 }
             }
         }
