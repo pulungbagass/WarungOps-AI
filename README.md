@@ -21,13 +21,14 @@ Seluruh kapabilitas AI di **WarungOps AI** dibangun menggunakan paket resmi `lar
 ### 1.1 Asisten AI Copilot dengan Tool-Calling (`WarungOpsCopilotAgent`)
 Asisten interaktif yang memungkinkan Owner bertanya menggunakan bahasa alami mengenai performa bisnis terkini dan mendapatkan jawaban terstruktur dalam format Markdown.
 
-* **Mekanisme Tool-Calling (*Read-Only*):** `WarungOpsCopilotAgent` (`#[Provider(Lab::Gemini)]`, `#[Model('gemini-3-flash-preview')]`, `#[Timeout(45)]`) dilarang mengarang angka dan wajib memanggil tool yang terisolasi ketat pada `owner_id` melalui trait `ResolvesCopilotScope`:
+* **Mekanisme Tool-Calling:** `WarungOpsCopilotAgent` (`#[Provider(Lab::Gemini)]`, `#[Model('gemini-3-flash-preview')]`, `#[MaxTokens(2500)]`, `#[Timeout(45)]`) dilarang mengarang angka dan wajib memanggil tool yang terisolasi ketat pada `owner_id` melalui trait `ResolvesCopilotScope`:
   1. `GetSalesAndProfitSummaryTool` — Mengambil omzet bruto, HPP terpakai, biaya operasional booth, susut stok opname (`stock_variance_cost`), jumlah transaksi, dan laba bersih.
   2. `GetStockLevelsTool` — Memeriksa stok Gudang Utama yang menipis (`warehouse_stock_base <= min_warehouse_alert`) dan stok booth di bawah target *par level*.
   3. `GetTopMenusAndModifiersTool` — Menganalisis menu terlaris, menu dengan margin tertinggi, serta tren modifier `add_on` dan `less_on`.
   4. `GetBoothExpensesTool` — Merangkum pengeluaran operasional per kategori (`gas_fuel`, `packaging`, `ice_water`, dll.) dan per booth.
-* **Keamanan Prompt & Konteks:** `CopilotService` menyematkan maksimal 6 giliran riwayat percakapan terakhir di dalam blok `<riwayat>` sebagai data (bukan instruksi) dan menginjeksikan konteks booth aktif apabila Owner sedang memfokuskan tampilan pada satu cabang.
-* **Widget Chat Persistent (SPA):** Tombol mengambang **Tanya Asisten AI** di antarmuka Owner (`owner.ai.copilot.chat`) tetap menempel dan menyimpan riwayat percakapan di sisi klien meskipun Owner berpindah antar menu melalui navigasi SPA.
+  5. `CreateOperationalNoteTool` — Membuat catatan operasional & pengingat alarm baru lewat `OperationalNoteService::createNote(...)` (otomatis mengindeks vektor 768-dim via `EmbeddingObserver`) dengan `owner_id` selalu dari sesi server dan parsing waktu natural `WIB` (mis. *"besok jam 8 pagi order ayam ke Pak Hendra"*).
+* **Keamanan Prompt & Konteks:** `CopilotService` menyematkan maksimal 6 giliran riwayat percakapan terakhir di dalam blok `<riwayat>` sebagai data (bukan instruksi), menyertakan waktu server `Asia/Jakarta` (WIB), dan menginjeksikan konteks booth aktif apabila Owner sedang memfokuskan tampilan pada satu cabang.
+* **Widget Chat Persistent, Progressive Loading & Typewriter (SPA):** Tombol mengambang **Tanya Asisten AI** (`owner.ai.copilot.chat`) berada di luar region SPA bersama `Alpine.store('aiTasks')` sehingga proses AI tetap berjalan di background saat Owner berpindah halaman, lengkap dengan siklus status progresif (*"Mencari data..."* → *"Merapikan & menghitung metrik..."* → *"Menyusun ringkasan..."*), animasi typewriter aman-HTML, tombol **"Tampilkan Langsung"**, dan notifikasi *toast* yang dapat diklik.
 
 ### 1.2 Global Semantic Search (`Ctrl/Cmd + K` atau `/`) — Hybrid Vector Search
 Pencarian cepat lintas entitas yang memahami maksud pengguna secara semantik maupun kecocokan kata kunci persis (`GlobalSemanticSearchService` & `SemanticSearchController`).
@@ -44,21 +45,21 @@ Pencarian cepat lintas entitas yang memahami maksud pengguna secara semantik mau
   * *"minuman kopi manis gula aren"* $\rightarrow$ Menemukan menu kopi susu gula aren dan bahan bakunya meskipun kata persisnya berbeda.
 
 ### 1.3 AI Daily Profit & Variance Briefing (`DailyBriefingAgent`)
-Ringkasan eksekutif harian otomatis dalam Bahasa Indonesia yang disusun dari fakta keuangan dan inventori aktual (*grounded generation*).
+Ringkasan eksekutif harian otomatis dalam Bahasa Indonesia yang disusun dari agregasi SQL ringkas (*rolling* 7 hari terakhir + snapshot khusus hari kemarin) agar tidak membebani token dan bebas halusinasi angka.
 
-* **Cakupan Analisis (`GeminiAiService::getOrGenerateDailyBriefing`):**
-  1. Ringkasan Laba Bersih setelah memperhitungkan Omzet Bruto, HPP, Biaya Operasional Booth, dan **Susut Stok Opname (`stock_variance_cost`)**.
-  2. Daftar menu dengan margin kotor dan penjualan tertinggi.
-  3. Tren modifier (`Add-On +` dan `Less-On -`) untuk bahan evaluasi resep atau strategi harga.
-  4. Analisis selisih stok opname (bahan penyumbang kerugian terbesar, alasan tercatat, dan saran pencegahan SOP).
-  5. Peringatan stok kritis di Gudang Utama maupun di masing-masing Booth.
-* **Mekanisme Caching:** Hasil ringkasan disimpan di tabel `ai_daily_briefings` per kombinasi `booth_id` dan `recap_date` sehingga tidak memicu panggilan API berulang kecuali Owner menekan tombol *regenerate* (`owner.ai.briefing`).
+* **Struktur 4 Bagian Wajib (`DailyBriefingAgent`, `#[MaxTokens(4096)]`):**
+  1. **Ringkasan Keseluruhan (Beberapa Hari Terakhir):** Tren omzet, laba bersih, biaya operasional, dan pola hari ramai/sepi selama 7 hari terakhir.
+  2. **Ringkasan Khusus Hari Kemarin:** Angka aktual kemarin (Omzet, HPP, Biaya Ops, Susut Stok Opname, Laba Bersih, transaksi lunas, dan menu terlaris kemarin).
+  3. **Yang Harus Diperbaiki Hari Ini:** Evaluasi konkret dari anomali kemarin/minggu ini (susut stok opname terbesar, biaya ops naik, stok kritis Gudang/Booth, atau menu margin tipis).
+  4. **Saran & Rencana Aksi Hari Ini:** 3–4 rekomendasi praktis dan terukur yang siap dieksekusi Owner/Kasir.
+* **Caching & UX Membaca:** Hasil disimpan di tabel `ai_daily_briefings` per kombinasi `booth_id` dan `recap_date` (dapat diperbarui manual lewat `owner.ai.briefing`). Ditampilkan via `Alpine.store('aiTasks')` dengan status progresif, animasi typewriter + tombol **"Tampilkan Langsung"**, serta auto-collapse dilengkapi tombol **"Baca Selengkapnya ↓" / "Lebih Sedikit ↑"** saat kembali ke Dashboard.
 
-### 1.4 AI Stock Par Level Recommender (`StockParRecommenderAgent` — Human-in-the-Loop)
-Perencana rantai pasok berbasis AI yang membantu Owner menetapkan target stok ideal (*par level*) setiap bahan di masing-masing booth.
+### 1.4 AI Stock Par Level Recommender (`StockParRecommenderAgent` — Halaman Khusus)
+Perencana rantai pasok berbasis AI yang kini memiliki halaman khusus Owner (**AI Par Level Stok** — `GET /owner/par-levels`, route `owner.par_levels.index`) dengan antarmuka berbasis **card grid responsif** (tanpa perlu geser tabel ke kanan/kiri).
 
-* **Analisis Histori 21 Hari:** `GeminiAiService::recommendParLevels` mengagregasi pemakaian bahan aktual 21 hari terakhir (berdasarkan `transaction_items` $\times$ `menu_recipes`) serta pola hari aktif Senin–Minggu dari `daily_booth_recaps`.
-* **Structured JSON Output:** `StockParRecommenderAgent` mengimplementasikan `HasStructuredOutput` untuk menghasilkan JSON tervalidasi berisi `ingredient_id`, `suggested_par_base` (buffer realistis $1.5\times$–$2\times$ kebutuhan puncak), dan `reason`.
+* **Analisis Histori 21 Hari:** `GeminiAiService::recommendParLevels` mengagregasi pemakaian bahan aktual 21 hari terakhir (berdasarkan `transaction_items` × `menu_recipes`) serta pola hari aktif Senin–Minggu dari `daily_booth_recaps`.
+* **Structured JSON Output:** `StockParRecommenderAgent` (`#[MaxTokens(3072)]`, `HasStructuredOutput`) menghasilkan JSON tervalidasi berisi `ingredient_id`, `suggested_par_base` (buffer realistis 1.5×–2× kebutuhan puncak), dan `reason`.
+* **UX & Background Execution:** Baris rekomendasi muncul dengan *staggered fade-in* dan animasi typewriter pada kolom alasan analisis AI. Proses berjalan di `Alpine.store('aiTasks')` sehingga Owner dapat berpindah menu tanpa membatalkan analisis.
 * **Kontrol Penuh Owner (Human-in-the-Loop):** Rekomendasi hanya disimpan sementara pada kolom `booth_stocks.ai_suggested_par_base` dan **tidak pernah mengubah target stok secara sepihak**. Owner meninjau alasan AI lalu memilih **Terapkan Satu** (`owner.ai.par.apply`) atau **Terapkan Semua** (`owner.ai.par.apply_all`).
 
 ### 1.5 Diagram Alur Pipeline AI & Graceful Degradation
@@ -125,8 +126,14 @@ Di luar modul kecerdasan buatan, **WarungOps AI** menghadirkan alur kerja operas
   * **Switch Kasir Cepat via PIN 6-Digit & Struk Thermal 80mm:** Pergantian shift kasir di perangkat yang sama cukup memasukkan PIN 6 digit (`booth.pos.switch_pin`), lengkap dengan cetak struk thermal 80mm (`booth.pos.receipt`).
 * **Stok Opname Fisik (`stock_variance_cost`):**
   * Staf lapangan dapat mencatat hasil hitung fisik stok (`booth.inventory.opname` / `BoothStockOpname`) langsung dari halaman inventori booth. Sistem otomatis menghitung selisih jumlah, mengonversinya menjadi nilai rupiah susut (`variance_cost`), memperbarui stok sistem, dan memasukkannya ke perhitungan laba bersih harian.
-* **Navigasi SPA Modern & Desain Responsif (PC, Tablet, Mobile):**
-  * Antarmuka dibangun dengan Tailwind CSS v4 dan Alpine.js menggunakan side navbar bertingkat (*collapsible accordion*), perpindahan antar halaman tanpa *full-page reload* (SPA), *skeleton loading*, notifikasi *toast* dan modal yang halus, serta tata letak POS yang responsif untuk desktop, tablet kasir, hingga smartphone.
+* **Catatan Operasional & Pengingat Alarm (Owner Only):**
+  * Catatan ops mendukung kolom opsional `remind_at` dan `is_reminded` (dapat diisi dari form buat/edit maupun langsung lewat perintah natural ke **Asisten AI**).
+  * Layout Owner melakukan polling ringan setiap 45 detik ke `GET /owner/operational-notes/due-alarms` dan menampilkan pengingat jatuh tempo sebagai *stacked floating pop-up cards* (bukan modal fullscreen, tersembunyi saat `@media print`, durasi tak terbatas hingga direspons) dengan 3 aksi: **`Nanti`** (tunda +10 menit), **`Ok`** (selesai & tandai teresolve), dan **`Lihat`** (navigasi SPA ke catatan terkait dengan highlight).
+* **Monitoring Kehadiran Kasir (Online/Offline & Active Booth Presence):**
+  * Middleware ringan `TrackUserActivity` memperbarui `users.last_seen_at` (di-throttle tiap 60 detik) dan `users.active_booth_id` saat kasir mengakses route booth, serta mengosongkannya otomatis saat `logout`.
+  * Di halaman **Booth & Kasir** (`/owner/booths-staff`), setiap kartu Booth menampilkan **Kasir Bertugas** saat ini, dan daftar kasir menampilkan pill status **Online** (beserta kode booth aktif) / **Offline** (beserta waktu terakhir terlihat).
+* **Navigasi SPA Modern & Antarmuka Terpadu (PC, Tablet, Mobile):**
+  * Seluruh halaman—termasuk halaman **Login** dan **Register** (`layouts/auth.blade.php`)—menggunakan palet emerald/slate yang seragam dengan Tailwind CSS v4 dan Alpine.js, dilengkapi side navbar bertingkat (*collapsible accordion*), perpindahan antar halaman tanpa *full-page reload* (SPA), toggle visibilitas kata sandi, *skeleton loading*, notifikasi *toast*, serta modal yang responsif untuk desktop, tablet kasir, hingga smartphone.
 
 ---
 
@@ -163,8 +170,10 @@ Di luar modul kecerdasan buatan, **WarungOps AI** menghadirkan alur kerja operas
    php artisan key:generate
    ```
 
-4. **Sesuaikan konfigurasi MariaDB dan Google Gemini API pada `.env`:**
+4. **Sesuaikan konfigurasi timezone, MariaDB, dan Google Gemini API pada `.env`:**
    ```env
+   APP_TIMEZONE=Asia/Jakarta
+
    DB_CONNECTION=mariadb
    DB_HOST=127.0.0.1
    DB_PORT=3306
