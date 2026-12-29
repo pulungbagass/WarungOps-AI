@@ -414,7 +414,7 @@ class GeminiAiService
     {
         $r7 = $facts['ringkasan_7_hari_terakhir'];
         $yk = $facts['ringkasan_kemarin'];
-        $fmt = fn (float $v): string => 'Rp '.number_format($v, 0, ',', '.');
+        $fmt = fn (float $v): string => 'Rp'.number_format($v, 0, ',', '.');
 
         $lines = [
             '### 1. Ringkasan Keseluruhan (7 Hari Terakhir)',

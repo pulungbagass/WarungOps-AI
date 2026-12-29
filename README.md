@@ -132,6 +132,12 @@ Di luar modul kecerdasan buatan, **WarungOps AI** menghadirkan alur kerja operas
 * **Monitoring Kehadiran Kasir (Online/Offline & Active Booth Presence):**
   * Middleware ringan `TrackUserActivity` memperbarui `users.last_seen_at` (di-throttle tiap 60 detik) dan `users.active_booth_id` saat kasir mengakses route booth, serta mengosongkannya otomatis saat `logout`.
   * Di halaman **Booth & Kasir** (`/owner/booths-staff`), setiap kartu Booth menampilkan **Kasir Bertugas** saat ini, dan daftar kasir menampilkan pill status **Online** (beserta kode booth aktif) / **Offline** (beserta waktu terakhir terlihat).
+* **Penjadwalan Shift Kasir, Izin/Tukar Shift & Kalender Operasional (Owner Only):**
+  * `ShiftSchedulerService` memungkinkan Owner membuat jadwal shift otomatis **7 hari atau 30 hari** per booth (`cashier_shifts`) dengan pembagian jam operasional merata, *handover overlap* antar-shift, dan rotasi adil di antara kasir aktif booth tersebut (`DB::transaction()`).
+  * Pencatatan izin/tukar shift (`shift_leave_records`) dikelola eksklusif oleh Owner: izin terencana (≥ 7 hari) menyertakan indikator stabilitas cadangan booth, sedangkan izin mendadak (< 7 hari) **wajib memilih pengganti** dari booth yang sama tanpa bentrok jadwal (`lockForUpdate()`).
+  * **Kalender Operasional Terpadu** (`GET /owner/calendar`, `GET /owner/calendar/{date}`) menyatukan shift kasir, izin/tukar shift, dan catatan/pengingat ops dengan toggle **Mingguan / Bulanan**, filter booth & kategori, serta strip ringkasan **H-1 / H / H+1** di Dashboard Owner.
+* **Dashboard Kasir Khusus (`GET /cashier/dashboard`):**
+  * Setelah login, akun Kasir langsung diarahkan ke **Dashboard Kasir** yang menampilkan status online, **Ringkasan Aktivitas Hari Ini**, **Jadwal Shift Saya** (*read-only* 7 hari ke depan), dan shortcut booth penugasan berbasis izin (`POS` selalu tersedia, `Stok & Opname` hanya jika `can_restock`, `Biaya Operasional` hanya jika `can_record_expense`).
 * **Navigasi SPA Modern & Antarmuka Terpadu (PC, Tablet, Mobile):**
   * Seluruh halaman—termasuk halaman **Login** dan **Register** (`layouts/auth.blade.php`)—menggunakan palet emerald/slate yang seragam dengan Tailwind CSS v4 dan Alpine.js, dilengkapi side navbar bertingkat (*collapsible accordion*), perpindahan antar halaman tanpa *full-page reload* (SPA), toggle visibilitas kata sandi, *skeleton loading*, notifikasi *toast*, serta modal yang responsif untuk desktop, tablet kasir, hingga smartphone.
 

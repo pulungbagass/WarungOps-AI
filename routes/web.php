@@ -5,7 +5,9 @@ use App\Http\Controllers\Booth\BoothExpenseController;
 use App\Http\Controllers\Booth\BoothInventoryController;
 use App\Http\Controllers\Booth\BoothSelectorController;
 use App\Http\Controllers\Booth\PosController;
+use App\Http\Controllers\Cashier\DashboardController as CashierDashboardController;
 use App\Http\Controllers\Owner\BoothStaffController;
+use App\Http\Controllers\Owner\CalendarController;
 use App\Http\Controllers\Owner\CopilotController;
 use App\Http\Controllers\Owner\DashboardController as OwnerDashboardController;
 use App\Http\Controllers\Owner\MenuController as OwnerMenuController;
@@ -75,6 +77,14 @@ Route::middleware('auth')->group(function (): void {
         Route::put('/cashiers/{cashier}', [BoothStaffController::class, 'updateCashier'])->name('cashiers.update');
         Route::get('/cashiers/{cashier}/pin', [BoothStaffController::class, 'revealPin'])->middleware('throttle:40,1')->name('cashiers.pin');
 
+        // Operational Calendar & Cashier Shift Scheduling (Owner Only)
+        Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar.index');
+        Route::get('/calendar/{date}', [CalendarController::class, 'showDate'])->where('date', '\d{4}-\d{2}-\d{2}')->name('calendar.show');
+        Route::post('/calendar/shifts/generate', [CalendarController::class, 'generateShifts'])->name('shifts.generate');
+        Route::post('/calendar/shifts', [CalendarController::class, 'storeShift'])->name('shifts.store');
+        Route::post('/calendar/shifts/{shift}/leave-swap', [CalendarController::class, 'recordLeaveOrSwap'])->name('shifts.leave_swap');
+        Route::delete('/calendar/shifts/{shift}', [CalendarController::class, 'destroyShift'])->name('shifts.destroy');
+
         // Operational Notes (Semantic Vector Indexed & Optional Alarm Reminders)
         Route::get('/notes', [OperationalNoteController::class, 'index'])->name('notes.index');
         Route::post('/notes', [OperationalNoteController::class, 'store'])->name('notes.store');
@@ -85,6 +95,13 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/operational-notes/due-alarms', [OperationalNoteController::class, 'dueAlarms'])->name('notes.due_alarms');
         Route::post('/operational-notes/{note}/snooze', [OperationalNoteController::class, 'snooze'])->name('notes.snooze');
         Route::post('/operational-notes/{note}/acknowledge', [OperationalNoteController::class, 'acknowledge'])->name('notes.acknowledge');
+    });
+
+    // =========================================================================
+    // CASHIER DASHBOARD
+    // =========================================================================
+    Route::prefix('cashier')->name('cashier.')->middleware('role:cashier')->group(function (): void {
+        Route::get('/dashboard', [CashierDashboardController::class, 'index'])->name('dashboard');
     });
 
     // =========================================================================

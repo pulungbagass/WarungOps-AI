@@ -56,8 +56,9 @@
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
             <div class="text-xs font-medium text-slate-500">Omzet Hari Ini (Lunas)</div>
-            <div class="mt-1 truncate text-lg sm:text-xl lg:text-2xl leading-tight font-bold text-slate-900 tabular-nums whitespace-nowrap">
-                Rp {{ number_format($todayStats['revenue'], 0, ',', '.') }}
+            <div class="mt-1 truncate text-lg sm:text-xl lg:text-2xl leading-tight font-bold text-slate-900 tabular-nums whitespace-nowrap"
+                 x-data="animatedNumber({{ (float) $todayStats['revenue'] }}, 'Rp')" x-text="formatted">
+                Rp{{ number_format($todayStats['revenue'], 0, ',', '.') }}
             </div>
             <div class="mt-1 text-[11px] text-emerald-600 font-semibold tabular-nums whitespace-nowrap">
                 {{ $todayStats['transactions'] }} transaksi lunas
@@ -66,11 +67,12 @@
 
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
             <div class="text-xs font-medium text-slate-500">Laba Bersih Minggu Ini</div>
-            <div class="mt-1 truncate text-lg leading-tight font-bold tabular-nums whitespace-nowrap sm:text-xl lg:text-2xl {{ $weeklyRecap['totals']['net_profit'] >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">
-                Rp {{ number_format($weeklyRecap['totals']['net_profit'], 0, ',', '.') }}
+            <div class="mt-1 truncate text-lg leading-tight font-bold tabular-nums whitespace-nowrap sm:text-xl lg:text-2xl {{ $weeklyRecap['totals']['net_profit'] >= 0 ? 'text-emerald-600' : 'text-rose-600' }}"
+                 x-data="animatedNumber({{ (float) $weeklyRecap['totals']['net_profit'] }}, 'Rp')" x-text="formatted">
+                Rp{{ number_format($weeklyRecap['totals']['net_profit'], 0, ',', '.') }}
             </div>
             <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
-                <span>Omzet Rp {{ number_format($weeklyRecap['totals']['revenue'], 0, ',', '.') }}</span>
+                <span>Omzet Rp{{ number_format($weeklyRecap['totals']['revenue'], 0, ',', '.') }}</span>
                 @php $marginPct = $weeklyRecap['totals']['revenue'] > 0 ? round($weeklyRecap['totals']['net_profit'] / $weeklyRecap['totals']['revenue'] * 100, 1) : null; @endphp
                 @if($marginPct !== null)
                     <span class="rounded-full px-1.5 py-0.5 text-[10px] font-bold {{ $marginPct >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">{{ $marginPct >= 0 ? '▲' : '▼' }} Margin {{ number_format(abs($marginPct), 1, ',', '.') }}%</span>
@@ -80,7 +82,8 @@
 
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
             <div class="text-xs font-medium text-slate-500">Tagihan Tertahan (Hold Bill)</div>
-            <div class="mt-1 truncate text-lg sm:text-xl lg:text-2xl leading-tight font-bold text-amber-600 tabular-nums whitespace-nowrap">
+            <div class="mt-1 truncate text-lg sm:text-xl lg:text-2xl leading-tight font-bold text-amber-600 tabular-nums whitespace-nowrap"
+                 x-data="animatedNumber({{ (int) $todayStats['hold_count'] }}, '', ' Nota')" x-text="formatted">
                 {{ $todayStats['hold_count'] }} Nota
             </div>
             <div class="mt-1 text-[11px] text-slate-500">Menunggu pelunasan kasir</div>
@@ -92,6 +95,56 @@
                 {{ $lowWarehouseItems->count() }} Gudang · {{ $lowBoothStocks->count() }} Booth
             </div>
             <div class="mt-1 text-[11px] text-slate-500">Perlu restock / belanja</div>
+        </div>
+    </div>
+
+    {{-- Ringkasan Jadwal H-1, H, dan H+1 --}}
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">Ringkasan Jadwal &amp; Catatan </h2>
+                <p class="text-xs text-slate-500">Pantau kasir bertugas, izin/tukar shift, dan pengingat operasional.</p>
+            </div>
+            <a href="{{ route('owner.calendar.index') }}"
+               class="inline-flex min-h-[38px] items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100">
+                Buka Kalender Operasional →
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+            @foreach($scheduleStrip as $item)
+                <div class="flex flex-col justify-between gap-3 rounded-xl border {{ $item['key'] === 'today' ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/50' }} p-3.5">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase {{ $item['key'] === 'today' ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700' }}">{{ $item['label'] }}</span>
+                            <span class="text-[11px] font-medium text-slate-500">{{ $item['date_display'] }}</span>
+                        </div>
+
+                        <div class="space-y-1 text-xs">
+                            @forelse($item['on_duty_by_booth'] as $boothCode => $names)
+                                <div class="truncate text-slate-700">
+                                    <span class="font-bold text-slate-900">{{ $boothCode }}:</span> {{ $names }}
+                                </div>
+                            @empty
+                                <div class="text-slate-400">Belum ada shift terjadwal</div>
+                            @endforelse
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            @if($item['leave_swap_count'] > 0)
+                                <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">{{ $item['leave_swap_count'] }} Izin/Tukar</span>
+                            @endif
+                            @if($item['notes_count'] > 0)
+                                <span class="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">{{ $item['notes_count'] }} Catatan/Alarm</span>
+                            @endif
+                        </div>
+                    </div>
+
+                    <a href="{{ $item['detail_url'] }}" class="text-xs font-bold text-emerald-700 hover:underline">
+                        Lihat Detail →
+                    </a>
+                </div>
+            @endforeach
         </div>
     </div>
 
@@ -243,7 +296,7 @@
                     @php
                         $pct = $day['total_revenue'] > 0 ? max(8, round(($day['total_revenue'] / $maxRev) * 100)) : 4;
                     @endphp
-                    <div class="flex flex-col items-center justify-end h-full group" title="{{ $day['day_name'] }}: Rp {{ number_format($day['total_revenue'], 0, ',', '.') }}">
+                    <div class="flex flex-col items-center justify-end h-full group" title="{{ $day['day_name'] }}: Rp{{ number_format($day['total_revenue'], 0, ',', '.') }}">
                         <div class="w-full max-w-[32px] rounded-t-lg transition-all {{ $day['is_holiday'] ? 'bg-slate-200' : 'bg-emerald-500 group-hover:bg-emerald-600' }}"
                              style="height: {{ $pct }}%"></div>
                         <div class="mt-1.5 text-[10px] font-bold {{ $day['is_holiday'] ? 'text-slate-400' : 'text-slate-700' }}">
@@ -276,11 +329,11 @@
                                     @endif
                                 </td>
                                 <td class="py-2 px-2 text-right">{{ $day['total_transactions'] }}</td>
-                                <td class="py-2 px-2 text-right font-medium text-slate-800">Rp {{ number_format($day['total_revenue'], 0, ',', '.') }}</td>
-                                <td class="py-2 px-2 text-right">Rp {{ number_format($day['total_hpp_used'], 0, ',', '.') }}</td>
-                                <td class="py-2 px-2 text-right text-amber-700">Rp {{ number_format($day['total_operational_expense'], 0, ',', '.') }}</td>
+                                <td class="py-2 px-2 text-right font-medium text-slate-800">Rp{{ number_format($day['total_revenue'], 0, ',', '.') }}</td>
+                                <td class="py-2 px-2 text-right">Rp{{ number_format($day['total_hpp_used'], 0, ',', '.') }}</td>
+                                <td class="py-2 px-2 text-right text-amber-700">Rp{{ number_format($day['total_operational_expense'], 0, ',', '.') }}</td>
                                 <td class="py-2 pl-2 text-right font-bold {{ $day['net_profit'] >= 0 ? 'text-emerald-700' : 'text-rose-600' }}">
-                                    Rp {{ number_format($day['net_profit'], 0, ',', '.') }}
+                                    Rp{{ number_format($day['net_profit'], 0, ',', '.') }}
                                 </td>
                             </tr>
                         @endforeach
@@ -289,10 +342,10 @@
                         <tr class="border-t-2 border-slate-200 bg-slate-50 font-bold tabular-nums text-slate-900">
                             <td class="py-2.5 pr-2">Total ({{ $weeklyRecap['totals']['active_days'] }} hari aktif)</td>
                             <td class="py-2.5 px-2 text-right">{{ $weeklyRecap['totals']['transactions'] }}</td>
-                            <td class="py-2.5 px-2 text-right">Rp {{ number_format($weeklyRecap['totals']['revenue'], 0, ',', '.') }}</td>
-                            <td class="py-2.5 px-2 text-right">Rp {{ number_format($weeklyRecap['totals']['hpp'], 0, ',', '.') }}</td>
-                            <td class="py-2.5 px-2 text-right text-amber-700">Rp {{ number_format($weeklyRecap['totals']['expense'], 0, ',', '.') }}</td>
-                            <td class="py-2.5 pl-2 text-right text-emerald-700">Rp {{ number_format($weeklyRecap['totals']['net_profit'], 0, ',', '.') }}</td>
+                            <td class="py-2.5 px-2 text-right">Rp{{ number_format($weeklyRecap['totals']['revenue'], 0, ',', '.') }}</td>
+                            <td class="py-2.5 px-2 text-right">Rp{{ number_format($weeklyRecap['totals']['hpp'], 0, ',', '.') }}</td>
+                            <td class="py-2.5 px-2 text-right text-amber-700">Rp{{ number_format($weeklyRecap['totals']['expense'], 0, ',', '.') }}</td>
+                            <td class="py-2.5 pl-2 text-right text-emerald-700">Rp{{ number_format($weeklyRecap['totals']['net_profit'], 0, ',', '.') }}</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -307,18 +360,18 @@
                                 {{ $day['day_name'] }} <span class="text-[11px] font-medium text-slate-400">{{ $day['date_label'] }}</span>
                                 @if($day['is_holiday'])<span class="ml-1 rounded bg-slate-200 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">LIBUR</span>@endif
                             </div>
-                            <div class="text-sm font-black tabular-nums whitespace-nowrap {{ $day['net_profit'] >= 0 ? 'text-emerald-700' : 'text-rose-600' }}">Rp {{ number_format($day['net_profit'], 0, ',', '.') }}</div>
+                            <div class="text-sm font-black tabular-nums whitespace-nowrap {{ $day['net_profit'] >= 0 ? 'text-emerald-700' : 'text-rose-600' }}">Rp{{ number_format($day['net_profit'], 0, ',', '.') }}</div>
                         </div>
                         <div class="mt-1.5 grid grid-cols-3 gap-2 text-[11px] tabular-nums whitespace-nowrap text-slate-500">
-                            <div><div class="text-[10px] uppercase">Omzet</div><div class="font-semibold text-slate-700">Rp {{ number_format($day['total_revenue'], 0, ',', '.') }}</div></div>
-                            <div><div class="text-[10px] uppercase">HPP</div><div class="font-semibold text-slate-700">Rp {{ number_format($day['total_hpp_used'], 0, ',', '.') }}</div></div>
-                            <div><div class="text-[10px] uppercase">Biaya</div><div class="font-semibold text-amber-700">Rp {{ number_format($day['total_operational_expense'], 0, ',', '.') }}</div></div>
+                            <div><div class="text-[10px] uppercase">Omzet</div><div class="font-semibold text-slate-700">Rp{{ number_format($day['total_revenue'], 0, ',', '.') }}</div></div>
+                            <div><div class="text-[10px] uppercase">HPP</div><div class="font-semibold text-slate-700">Rp{{ number_format($day['total_hpp_used'], 0, ',', '.') }}</div></div>
+                            <div><div class="text-[10px] uppercase">Biaya</div><div class="font-semibold text-amber-700">Rp{{ number_format($day['total_operational_expense'], 0, ',', '.') }}</div></div>
                         </div>
                     </div>
                 @endforeach
                 <div class="rounded-xl bg-slate-900 px-3 py-3 text-white">
                     <div class="flex items-center justify-between text-xs"><span class="font-semibold">Total ({{ $weeklyRecap['totals']['active_days'] }} hari aktif)</span><span class="tabular-nums whitespace-nowrap text-slate-300">{{ $weeklyRecap['totals']['transactions'] }} trx</span></div>
-                    <div class="mt-1 flex items-center justify-between"><span class="text-[11px] text-slate-300">Laba Bersih</span><span class="text-base font-black tabular-nums whitespace-nowrap text-emerald-300">Rp {{ number_format($weeklyRecap['totals']['net_profit'], 0, ',', '.') }}</span></div>
+                    <div class="mt-1 flex items-center justify-between"><span class="text-[11px] text-slate-300">Laba Bersih</span><span class="text-base font-black tabular-nums whitespace-nowrap text-emerald-300">Rp{{ number_format($weeklyRecap['totals']['net_profit'], 0, ',', '.') }}</span></div>
                 </div>
             </div>
         </div>
@@ -386,19 +439,24 @@
 <script>
     function trendChart(data) {
         const SERIES = [
-            { key: 'revenue', label: 'Omzet', color: '#0f172a', visible: true },
-            { key: 'hpp', label: 'Modal Bahan (HPP)', color: '#f59e0b', visible: true },
-            { key: 'expense', label: 'Biaya Operasional', color: '#64748b', visible: true },
-            { key: 'net_profit', label: 'Laba Bersih', color: '#10b981', visible: true },
+            { key: 'revenue', label: 'Omzet', color: '#10b981', barFill: 'rgba(16, 185, 129, 0.85)', visible: true },
+            { key: 'hpp', label: 'Modal Bahan (HPP)', color: '#f59e0b', barFill: 'rgba(245, 158, 11, 0.85)', visible: true },
+            { key: 'expense', label: 'Biaya Operasional', color: '#f43f5e', barFill: 'rgba(244, 63, 94, 0.85)', visible: true },
+            { key: 'net_profit', label: 'Laba Bersih', color: '#0ea5e9', barFill: 'rgba(14, 165, 233, 0.85)', visible: true },
         ];
         const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
-        const rupiah = (v) => (v < 0 ? '−' : '') + 'Rp ' + Math.abs(Math.round(v)).toLocaleString('id-ID');
+        const rupiah = (v) => (v < 0 ? '−' : '') + 'Rp' + Math.abs(Math.round(v)).toLocaleString('id-ID');
+
+        // Keep Chart.js instance outside Alpine's reactive Proxy so internal hover/tooltip listeners stay intact
+        let chartInstance = null;
 
         return {
-            data, series: SERIES.map(s => ({ ...s })), type: 'line', chart: null,
-            failed: false, isSwitching: false, switchTimer: null, renderToken: 0,
+            data, series: SERIES.map(s => ({ ...s })), type: 'line',
+            failed: false, isSwitching: false, switchTimer: null, renderToken: 0, _themeHandler: null,
 
             init() {
+                this._themeHandler = () => this.applyTheme();
+                window.addEventListener('warungops:theme-changed', this._themeHandler);
                 this.loadLib().then(() => {
                     if (this.$refs.canvas?.isConnected) this.render();
                 }).catch(() => { this.failed = true; });
@@ -406,13 +464,27 @@
             destroy() {
                 clearTimeout(this.switchTimer);
                 this.renderToken++;
+                if (this._themeHandler) window.removeEventListener('warungops:theme-changed', this._themeHandler);
                 const canvas = this.$refs.canvas;
                 if (window.warungOpsCharts) window.warungOpsCharts.destroy(canvas);
-                else {
-                    try { this.chart?.destroy(); } catch (_) {}
-                    try { window.Chart?.getChart(canvas)?.destroy(); } catch (_) {}
-                }
-                this.chart = null;
+                try { chartInstance?.destroy(); } catch (_) {}
+                try { window.Chart?.getChart(canvas)?.destroy(); } catch (_) {}
+                chartInstance = null;
+            },
+            themePalette() {
+                const dark = document.documentElement.classList.contains('dark');
+                return {
+                    dark,
+                    grid: dark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.25)',
+                    tick: dark ? '#cbd5e1' : '#475569',
+                    tooltipBg: dark ? '#1e293b' : '#0f172a',
+                    tooltipBorder: dark ? '#334155' : '#1e293b',
+                    tooltipText: '#f8fafc',
+                };
+            },
+            applyTheme() {
+                if (!this.$refs.canvas?.isConnected || !window.Chart) return;
+                this.render(false);
             },
             loadLib() {
                 if (window.Chart) return Promise.resolve();
@@ -427,50 +499,72 @@
                 return window.__chartJsPromise;
             },
             datasets() {
+                const isBar = this.type === 'bar';
                 return this.series.filter(s => s.visible).map(s => ({
-                    label: s.label, data: this.data[s.key], borderColor: s.color,
-                    backgroundColor: this.type === 'bar' ? s.color + 'cc' : s.color + '22',
-                    borderWidth: 2, tension: 0.3,
+                    label: s.label,
+                    data: this.data[s.key],
+                    borderColor: s.color,
+                    backgroundColor: isBar ? s.barFill : s.color + '24',
+                    pointBackgroundColor: s.color,
+                    pointBorderColor: s.color,
+                    pointHoverRadius: 5,
+                    pointHitRadius: 12,
+                    borderWidth: 2,
+                    tension: 0.3,
                     pointRadius: (this.data.labels || []).length > 15 ? 0 : 3,
-                    fill: false, borderRadius: 4,
+                    fill: false,
+                    borderRadius: 4,
                 }));
             },
-            render() {
+            render(withAnimation = true) {
                 const canvas = this.$refs.canvas;
                 if (!canvas || !canvas.isConnected || !window.Chart) return;
                 const token = ++this.renderToken;
+                const p = this.themePalette();
                 try {
                     window.warungOpsCharts?.destroy(canvas);
-                    try { this.chart?.destroy(); } catch (_) {}
+                    try { chartInstance?.destroy(); } catch (_) {}
                     try { window.Chart.getChart(canvas)?.destroy(); } catch (_) {}
+                    chartInstance = null;
                     if (token !== this.renderToken || !canvas.isConnected) return;
-                    this.chart = new window.Chart(canvas, {
+
+                    chartInstance = new window.Chart(canvas, {
                         type: this.type,
                         data: { labels: this.data.labels || [], datasets: this.datasets() },
                         options: {
-                            responsive: true, maintainAspectRatio: false,
-                            animation: { duration: 220 },
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: withAnimation ? { duration: 220 } : false,
                             interaction: { mode: 'index', intersect: false },
+                            hover: { mode: 'index', intersect: false },
                             plugins: {
                                 legend: { display: false },
-                                tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${rupiah(c.parsed.y)}` } },
+                                tooltip: {
+                                    enabled: true,
+                                    backgroundColor: p.tooltipBg,
+                                    borderColor: p.tooltipBorder,
+                                    borderWidth: 1,
+                                    titleColor: p.tooltipText,
+                                    bodyColor: p.tooltipText,
+                                    callbacks: { label: (c) => ` ${c.dataset.label}: ${rupiah(c.parsed.y)}` },
+                                },
                             },
                             scales: {
-                                x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, font: { size: 10 } } },
-                                y: { ticks: { font: { size: 10 }, callback: (v) => this.fmtShort(v) }, grid: { color: '#f1f5f9' } },
+                                x: { grid: { display: false }, ticks: { color: p.tick, maxRotation: 0, autoSkip: true, font: { size: 10 } } },
+                                y: { ticks: { color: p.tick, font: { size: 10 }, callback: (v) => this.fmtShort(v) }, grid: { color: p.grid } },
                             },
                         },
                     });
-                    window.warungOpsCharts?.register(canvas, this.chart);
+                    window.warungOpsCharts?.register(canvas, chartInstance);
                 } catch (error) {
                     console.error('[WarungOps] Gagal merender grafik:', error);
                     this.failed = true;
                 }
             },
             update() {
-                if (!this.chart || !this.$refs.canvas?.isConnected) return;
-                this.chart.data.datasets = this.datasets();
-                this.chart.update('none');
+                if (!chartInstance || !this.$refs.canvas?.isConnected) return;
+                chartInstance.data.datasets = this.datasets();
+                chartInstance.update('none');
             },
             setType(nextType) {
                 if (!['line', 'bar'].includes(nextType) || this.isSwitching || this.type === nextType) return;

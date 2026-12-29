@@ -76,6 +76,11 @@ class Booth extends Model
         return $this->hasMany(OperationalNote::class);
     }
 
+    public function shifts(): HasMany
+    {
+        return $this->hasMany(CashierShift::class);
+    }
+
     public function warehouseMovements(): HasMany
     {
         return $this->hasMany(WarehouseStockMovement::class);

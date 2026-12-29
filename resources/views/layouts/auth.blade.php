@@ -7,12 +7,33 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" type="image/x-icon" href="{{ asset('restorant.ico') }}?v=2">
     <title>@yield('title', 'Masuk') — WarungOps AI</title>
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('warungops_theme') === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full font-sans text-slate-800 antialiased bg-slate-50">
     <div class="relative min-h-screen min-h-dvh flex flex-col justify-center py-6 px-4 sm:px-6 lg:px-8">
         {{-- Subtle background accent matching Dashboard gradient --}}
         <div class="pointer-events-none fixed inset-0 -z-10 bg-gradient-to-br from-slate-50 via-white to-emerald-50/50" aria-hidden="true"></div>
+
+        {{-- Compact Theme Switcher --}}
+        <button type="button" x-data @click="$store.theme.toggle()"
+                :aria-label="$store.theme.isDark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'"
+                class="fixed top-4 right-4 z-20 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/90 text-slate-600 shadow-2xs backdrop-blur transition hover:bg-slate-100 hover:text-slate-900">
+            <svg x-show="$store.theme.isDark" x-cloak class="h-[18px] w-[18px] text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <svg x-show="!$store.theme.isDark" class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+        </button>
 
         <div class="mx-auto w-full @yield('container_width', 'max-w-5xl')">
             <div class="grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">

@@ -9,6 +9,15 @@
     <meta name="wo-role" content="{{ auth()->user()?->isOwner() ? 'owner' : (auth()->check() ? 'cashier' : 'guest') }}">
     <link rel="icon" type="image/x-icon" href="{{ asset('restorant.ico') }}?v=2">
     <title>@yield('title', 'WarungOps AI') — Operasional UMKM Cerdas</title>
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('warungops_theme') === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 @php
@@ -34,6 +43,7 @@
         'book' => 'M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25',
         'users' => 'M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z',
         'note' => 'M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z',
+        'calendar' => 'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5',
         'pos' => 'M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z',
         'stock' => 'M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z',
         'cash' => 'M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z',
@@ -53,12 +63,15 @@
     // Navigasi utama owner
     $ownerNav = $isOwner ? [
         ['href' => route('owner.dashboard'), 'match' => ['owner.dashboard'], 'full' => 'Dashboard', 'icon' => 'home'],
+        ['href' => route('owner.calendar.index'), 'match' => ['owner.calendar.*'], 'full' => 'Kalender Ops', 'icon' => 'calendar'],
         ['href' => route('owner.par_levels.index'), 'match' => ['owner.par_levels.*'], 'full' => 'AI Par Level Stok', 'icon' => 'sparkles'],
         ['href' => route('owner.warehouse.index'), 'match' => ['owner.warehouse.*'], 'full' => 'Gudang Utama', 'icon' => 'cube'],
         ['href' => route('owner.menus.index'), 'match' => ['owner.menus.*'], 'full' => 'Menu & Resep', 'icon' => 'book'],
         ['href' => route('owner.booths.index'), 'match' => ['owner.booths.*'], 'full' => 'Booth & Kasir', 'icon' => 'users'],
         ['href' => route('owner.notes.index'), 'match' => ['owner.notes.*'], 'full' => 'Catatan Ops', 'icon' => 'note'],
-    ] : [];
+    ] : ($currentUser ? [
+        ['href' => route('cashier.dashboard'), 'match' => ['cashier.dashboard'], 'full' => 'Dashboard Kasir', 'icon' => 'home'],
+    ] : []);
 
     // Booth target untuk grup Operasional (booth aktif atau booth pertama yang tersedia)
     $opsBooth = $activeBooth ?? $switcherBooths->first();
@@ -101,7 +114,7 @@
                    ]">
                 {{-- Header Sidebar: Brand & Collapse/Close --}}
                 <div class="flex h-14 shrink-0 items-center justify-between border-b border-slate-100 px-3 sm:h-16 lg:px-3.5 pt-[env(safe-area-inset-top)] lg:pt-0">
-                    <a href="{{ $isOwner ? route('owner.dashboard') : route('booth.selector') }}"
+                    <a href="{{ $isOwner ? route('owner.dashboard') : route('cashier.dashboard') }}"
                        class="group flex min-w-0 items-center gap-2.5"
                        :class="$store.ui.sidebarCollapsed ? 'lg:mx-auto' : ''">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 font-bold text-white shadow-xs transition group-hover:bg-emerald-700">W</span>
@@ -144,7 +157,7 @@
                         <div class="space-y-1">
                             <div class="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400"
                                  :class="$store.ui.sidebarCollapsed ? 'lg:hidden' : ''">
-                                Konsol Owner
+                                {{ $isOwner ? 'Konsol Owner' : 'Area Kasir' }}
                             </div>
                             @foreach($ownerNav as $item)
                                 @php $on = request()->routeIs(...$item['match']); @endphp
@@ -242,8 +255,27 @@
                     </div>
                 </nav>
 
-                {{-- Footer Sidebar: Profil & Keluar --}}
-                <div class="shrink-0 border-t border-slate-100 p-2.5 pb-safe">
+                {{-- Footer Sidebar: Toggle Tema, Profil & Keluar --}}
+                <div class="shrink-0 space-y-2 border-t border-slate-100 p-2.5 pb-safe">
+                    <button type="button" @click="$store.theme.toggle()"
+                            :aria-label="$store.theme.isDark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'"
+                            :title="$store.theme.isDark ? 'Mode Terang' : 'Mode Gelap'"
+                            class="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                            :class="$store.ui.sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''">
+                        {{-- Sun icon (shown when dark) --}}
+                        <svg x-show="$store.theme.isDark" x-cloak class="h-[17px] w-[17px] shrink-0 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                        </svg>
+                        {{-- Moon icon (shown when light) --}}
+                        <svg x-show="!$store.theme.isDark" class="h-[17px] w-[17px] shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                        </svg>
+                        <span class="min-w-0 flex-1 truncate text-left" :class="$store.ui.sidebarCollapsed ? 'lg:hidden' : ''" x-text="$store.theme.isDark ? 'Mode Gelap' : 'Mode Terang'"></span>
+                        <span class="h-4 w-7 rounded-full p-0.5 transition-colors" :class="[$store.theme.isDark ? 'bg-emerald-600' : 'bg-slate-300', $store.ui.sidebarCollapsed ? 'lg:hidden' : '']">
+                            <span class="block h-3 w-3 rounded-full bg-white shadow-xs transition-transform" :class="$store.theme.isDark ? 'translate-x-3' : 'translate-x-0'"></span>
+                        </span>
+                    </button>
+
                     <div class="flex items-center gap-2.5 rounded-xl bg-slate-50 p-2" :class="$store.ui.sidebarCollapsed ? 'lg:justify-center lg:bg-transparent lg:p-1' : ''">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-xs font-bold text-white" title="{{ $currentUser->name }} ({{ $roleLabel }})">
                             {{ mb_strtoupper(mb_substr($currentUser->name, 0, 1)) }}
@@ -665,7 +697,7 @@
                 },
 
                 formatRp(val) {
-                    return 'Rp ' + Math.round(Number(val || 0)).toLocaleString('id-ID');
+                    return 'Rp' + Math.round(Number(val || 0)).toLocaleString('id-ID');
                 }
             };
         }

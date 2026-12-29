@@ -11,6 +11,7 @@ use App\Models\Transaction;
 use App\Services\GeminiAiService;
 use App\Services\RecapService;
 use App\Services\ReportService;
+use App\Services\ShiftSchedulerService;
 use App\Services\UnitConversionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,8 @@ class DashboardController extends Controller
         protected RecapService $recapService,
         protected ReportService $reportService,
         protected GeminiAiService $geminiAi,
-        protected UnitConversionService $unitConversion
+        protected UnitConversionService $unitConversion,
+        protected ShiftSchedulerService $shiftScheduler
     ) {}
 
     public function index(Request $request): View
@@ -145,6 +147,8 @@ class DashboardController extends Controller
         $prevWeek = (int) $currentMonday->copy()->subWeek()->format('oW');
         $nextWeek = (int) $currentMonday->copy()->addWeek()->format('oW');
 
+        $scheduleStrip = $this->shiftScheduler->getDateStripSummary($owner->id, $selectedBoothId);
+
         return view('owner.dashboard', compact(
             'booths',
             'selectedBooth',
@@ -161,7 +165,8 @@ class DashboardController extends Controller
             'trend',
             'rangeMode',
             'rangeLabel',
-            'exportQuery'
+            'exportQuery',
+            'scheduleStrip'
         ));
     }
 

@@ -67,17 +67,17 @@
         </div>
 
         <div class="space-y-1 text-[11px] tabular-nums whitespace-nowrap">
-            <div class="flex justify-between"><span>Subtotal</span><span>Rp {{ number_format($transaction->subtotal, 0, ',', '.') }}</span></div>
+            <div class="flex justify-between"><span>Subtotal</span><span>Rp{{ number_format($transaction->subtotal, 0, ',', '.') }}</span></div>
             @if($transaction->discount_amount > 0)
-                <div class="flex justify-between"><span>Diskon</span><span>-Rp {{ number_format($transaction->discount_amount, 0, ',', '.') }}</span></div>
+                <div class="flex justify-between"><span>Diskon</span><span>-Rp{{ number_format($transaction->discount_amount, 0, ',', '.') }}</span></div>
             @endif
             <div class="flex justify-between text-xs font-bold border-t border-dashed border-slate-400 pt-1">
                 <span>TOTAL</span>
-                <span>Rp {{ number_format($transaction->grand_total, 0, ',', '.') }}</span>
+                <span>Rp{{ number_format($transaction->grand_total, 0, ',', '.') }}</span>
             </div>
             @if($transaction->payment_status === 'paid')
-                <div class="flex justify-between"><span>Bayar ({{ strtoupper($transaction->payment_method) }})</span><span>Rp {{ number_format($transaction->amount_paid, 0, ',', '.') }}</span></div>
-                <div class="flex justify-between"><span>Kembali</span><span>Rp {{ number_format($transaction->change_amount, 0, ',', '.') }}</span></div>
+                <div class="flex justify-between"><span>Bayar ({{ strtoupper($transaction->payment_method) }})</span><span>Rp{{ number_format($transaction->amount_paid, 0, ',', '.') }}</span></div>
+                <div class="flex justify-between"><span>Kembali</span><span>Rp{{ number_format($transaction->change_amount, 0, ',', '.') }}</span></div>
             @endif
         </div>
 

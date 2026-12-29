@@ -37,7 +37,7 @@ Waktu server saat ini: {$dateLine}.
 
 FORMAT & GAYA JAWABAN:
 - Bahasa Indonesia natural, padat, langsung ke inti (tanpa basa-basi pembuka/penutup).
-- Gunakan bullet points dan **tebalkan angka penting** (`**Rp 1.250.000**`, `**18,5%**`).
+- Gunakan bullet points dan **tebalkan angka penting** (`**Rp1.250.000**`, `**18,5%**`).
 - Sebutkan periode & cakupan booth yang dipakai secara singkat.
 
 ATURAN WAJIB:

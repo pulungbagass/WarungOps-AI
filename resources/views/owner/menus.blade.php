@@ -132,15 +132,15 @@
                             <div class="text-xs text-slate-500">{{ $menu->category?->name ?? 'Tanpa Kategori' }}</div>
                         </div>
                         <div class="text-right tabular-nums whitespace-nowrap">
-                            <div class="text-base font-bold text-slate-900">Rp {{ number_format($menu->selling_price, 0, ',', '.') }}</div>
-                            <div class="text-[11px] text-slate-500">HPP: Rp {{ number_format($menu->calculated_hpp, 0, ',', '.') }}</div>
+                            <div class="text-base font-bold text-slate-900">Rp{{ number_format($menu->selling_price, 0, ',', '.') }}</div>
+                            <div class="text-[11px] text-slate-500">HPP: Rp{{ number_format($menu->calculated_hpp, 0, ',', '.') }}</div>
                         </div>
                     </div>
 
                     <div class="mt-3 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs tabular-nums whitespace-nowrap">
                         <span class="text-slate-600">Margin Kotor</span>
                         <span class="font-bold {{ $margin >= 0 ? 'text-emerald-700' : 'text-rose-600' }}">
-                            Rp {{ number_format($margin, 0, ',', '.') }} ({{ $marginPct }}%)
+                            Rp{{ number_format($margin, 0, ',', '.') }} ({{ $marginPct }}%)
                         </span>
                     </div>
 
@@ -475,7 +475,7 @@
             },
 
             formatRp(val) {
-                return 'Rp ' + Math.round(Number(val || 0)).toLocaleString('id-ID');
+                return 'Rp' + Math.round(Number(val || 0)).toLocaleString('id-ID');
             }
         };
     }

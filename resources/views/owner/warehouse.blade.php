@@ -115,8 +115,8 @@
                                 <span x-show="r.is_low" class="ml-1 rounded bg-rose-50 px-1 text-[9px] font-bold uppercase text-rose-600">Kritis</span>
                                 <div class="text-[10px] text-slate-400" x-text="'(' + r.stock_raw + ' ' + r.base_symbol + ') · Min ' + r.alert_display"></div>
                             </td>
-                            <td class="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap text-slate-800">Rp <span x-text="r.cost"></span><span class="text-[10px] text-slate-400" x-text="'/' + r.base_symbol"></span></td>
-                            <td class="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap text-emerald-700">Rp <span x-text="r.addon_price"></span></td>
+                            <td class="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap text-slate-800">Rp<span x-text="r.cost"></span><span class="text-[10px] text-slate-400" x-text="'/' + r.base_symbol"></span></td>
+                            <td class="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap text-emerald-700">Rp<span x-text="r.addon_price"></span></td>
                             <td class="px-4 py-3 text-xs text-slate-600">
                                 <template x-for="c in r.conversions" :key="c"><span class="mb-0.5 mr-1 inline-block whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums" x-text="c"></span></template>
                                 <span x-show="r.conversions.length === 0" class="text-[11px] text-slate-400">Standar SI</span>
@@ -153,11 +153,11 @@
                     <div class="grid grid-cols-2 gap-2 tabular-nums whitespace-nowrap">
                         <div class="rounded-lg bg-slate-50 px-2.5 py-1.5">
                             <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400" x-text="'Modal / ' + r.base_symbol"></div>
-                            <div class="mt-0.5 text-xs font-bold text-slate-800">Rp <span x-text="r.cost"></span></div>
+                            <div class="mt-0.5 text-xs font-bold text-slate-800">Rp<span x-text="r.cost"></span></div>
                         </div>
                         <div class="rounded-lg bg-slate-50 px-2.5 py-1.5">
                             <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Harga Add-On</div>
-                            <div class="mt-0.5 text-xs font-bold text-emerald-700">Rp <span x-text="r.addon_price"></span></div>
+                            <div class="mt-0.5 text-xs font-bold text-emerald-700">Rp<span x-text="r.addon_price"></span></div>
                         </div>
                     </div>
                     <div x-show="r.conversions.length" class="flex flex-wrap gap-1">

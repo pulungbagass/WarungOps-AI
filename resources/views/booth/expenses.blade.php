@@ -88,11 +88,11 @@
                                     @endif
                                 </td>
                                 <td class="py-2 text-right">{{ $day['total_transactions'] }}</td>
-                                <td class="py-2 text-right font-semibold">Rp {{ number_format($day['total_revenue'], 0, ',', '.') }}</td>
-                                <td class="py-2 text-right">Rp {{ number_format($day['total_hpp_used'], 0, ',', '.') }}</td>
-                                <td class="py-2 text-right text-amber-700">Rp {{ number_format($day['total_operational_expense'], 0, ',', '.') }}</td>
+                                <td class="py-2 text-right font-semibold">Rp{{ number_format($day['total_revenue'], 0, ',', '.') }}</td>
+                                <td class="py-2 text-right">Rp{{ number_format($day['total_hpp_used'], 0, ',', '.') }}</td>
+                                <td class="py-2 text-right text-amber-700">Rp{{ number_format($day['total_operational_expense'], 0, ',', '.') }}</td>
                                 <td class="py-2 text-right font-bold {{ $day['net_profit'] >= 0 ? 'text-emerald-700' : 'text-rose-600' }}">
-                                    Rp {{ number_format($day['net_profit'], 0, ',', '.') }}
+                                    Rp{{ number_format($day['net_profit'], 0, ',', '.') }}
                                 </td>
                             </tr>
                         @endforeach
@@ -101,10 +101,10 @@
                         <tr class="border-t-2 border-slate-200 bg-slate-50 font-bold tabular-nums text-slate-900">
                             <td class="py-2.5">Total</td>
                             <td class="py-2.5 text-right">{{ $weeklyRecap['totals']['transactions'] }}</td>
-                            <td class="py-2.5 text-right">Rp {{ number_format($weeklyRecap['totals']['revenue'], 0, ',', '.') }}</td>
-                            <td class="py-2.5 text-right">Rp {{ number_format($weeklyRecap['totals']['hpp'], 0, ',', '.') }}</td>
-                            <td class="py-2.5 text-right text-amber-700">Rp {{ number_format($weeklyRecap['totals']['expense'], 0, ',', '.') }}</td>
-                            <td class="py-2.5 text-right text-emerald-700">Rp {{ number_format($weeklyRecap['totals']['net_profit'], 0, ',', '.') }}</td>
+                            <td class="py-2.5 text-right">Rp{{ number_format($weeklyRecap['totals']['revenue'], 0, ',', '.') }}</td>
+                            <td class="py-2.5 text-right">Rp{{ number_format($weeklyRecap['totals']['hpp'], 0, ',', '.') }}</td>
+                            <td class="py-2.5 text-right text-amber-700">Rp{{ number_format($weeklyRecap['totals']['expense'], 0, ',', '.') }}</td>
+                            <td class="py-2.5 text-right text-emerald-700">Rp{{ number_format($weeklyRecap['totals']['net_profit'], 0, ',', '.') }}</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -132,7 +132,7 @@
                                 <td class="py-2"><span class="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">{{ $categories[$exp->category] ?? $exp->category }}</span></td>
                                 <td class="py-2 font-semibold text-slate-800">{{ $exp->title }}</td>
                                 <td class="py-2 text-slate-500">{{ $exp->recorder?->name }}</td>
-                                <td class="py-2 text-right font-bold text-rose-600">Rp {{ number_format($exp->amount, 0, ',', '.') }}</td>
+                                <td class="py-2 text-right font-bold text-rose-600">Rp{{ number_format($exp->amount, 0, ',', '.') }}</td>
                             </tr>
                         @empty
                             <tr>

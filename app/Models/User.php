@@ -101,6 +101,11 @@ class User extends Authenticatable
         return $this->hasMany(OperationalNote::class, 'owner_id');
     }
 
+    public function shifts(): HasMany
+    {
+        return $this->hasMany(CashierShift::class, 'user_id');
+    }
+
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class, 'cashier_id');

@@ -1,5 +1,5 @@
 @php
-    $rp = fn ($v) => 'Rp '.number_format((float) $v, 0, ',', '.');
+    $rp = fn ($v) => 'Rp'.number_format((float) $v, 0, ',', '.');
     $t = $report['totals'];
 @endphp
 <!DOCTYPE html>

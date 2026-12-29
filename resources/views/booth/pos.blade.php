@@ -165,7 +165,7 @@
                                     <div class="flex items-start justify-between gap-2 text-[10px] sm:text-[11px]">
                                         <span class="min-w-0 break-words" :class="mod.modifier_type === 'add_on' ? 'font-semibold text-emerald-700' : 'text-amber-700'"
                                               x-text="(mod.modifier_type === 'add_on' ? '+ Add-On: ' : '− Less-On: ') + mod.label"></span>
-                                        <span class="shrink-0 tabular-nums whitespace-nowrap text-slate-600" x-text="mod.price_delta > 0 ? ('+' + formatRp(mod.price_delta)) : 'Rp 0'"></span>
+                                        <span class="shrink-0 tabular-nums whitespace-nowrap text-slate-600" x-text="mod.price_delta > 0 ? ('+' + formatRp(mod.price_delta)) : 'Rp0'"></span>
                                     </div>
                                 </template>
                             </div>
@@ -867,7 +867,7 @@
             },
 
             formatRp(val) {
-                return 'Rp ' + Math.round(Number(val || 0)).toLocaleString('id-ID');
+                return 'Rp' + Math.round(Number(val || 0)).toLocaleString('id-ID');
             }
         };
     }

@@ -23,7 +23,7 @@ class AuthController extends Controller
 
         return $user->isOwner()
             ? redirect()->route('owner.dashboard')
-            : redirect()->route('booth.selector');
+            : redirect()->route('cashier.dashboard');
     }
 
     public function showLogin(): View|RedirectResponse
@@ -65,7 +65,7 @@ class AuthController extends Controller
 
         return $user->isOwner()
             ? redirect()->intended(route('owner.dashboard'))
-            : redirect()->intended(route('booth.selector'));
+            : redirect()->intended(route('cashier.dashboard'));
     }
 
     public function showRegister(): View|RedirectResponse

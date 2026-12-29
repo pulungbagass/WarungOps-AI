@@ -7,6 +7,7 @@ use App\Models\BoothExpense;
 use App\Models\BoothReadyMenu;
 use App\Models\BoothStock;
 use App\Models\BoothStockOpname;
+use App\Models\CashierShift;
 use App\Models\Ingredient;
 use App\Models\IngredientUnitConversion;
 use App\Models\Menu;
@@ -14,6 +15,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuRecipe;
 use App\Models\OperationalNote;
 use App\Models\Role;
+use App\Models\ShiftLeaveRecord;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
 use App\Models\TransactionItemModifier;
@@ -80,7 +82,7 @@ class DatabaseSeeder extends Seeder
         }
 
         // ====================================================================
-        // 3. USERS (1 OWNER & 4 KASIR)
+        // 3. USERS (1 OWNER & 4 KASIR) + PRESENCE TRACKING
         // ====================================================================
         $owner = User::updateOrCreate(
             ['email' => 'owner@warungops.id'],
@@ -92,15 +94,16 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('password123'),
                 'pin_code' => Hash::make('112233'),
                 'is_active' => true,
+                'last_seen_at' => now(),
                 'email_verified_at' => now(),
             ]
         );
 
         $cashiersData = [
-            ['email' => 'siti@warungops.id', 'name' => 'Siti Aminah', 'phone' => '081298765432', 'pin' => '123456'],
-            ['email' => 'rizky@warungops.id', 'name' => 'Rizky Pratama', 'phone' => '081355554444', 'pin' => '654321'],
-            ['email' => 'dewi@warungops.id', 'name' => 'Dewi Lestari', 'phone' => '081577778888', 'pin' => '111222'],
-            ['email' => 'agus@warungops.id', 'name' => 'Agus Setiawan', 'phone' => '081799990000', 'pin' => '333444'],
+            ['email' => 'siti@warungops.id', 'name' => 'Siti Aminah', 'phone' => '081298765432', 'pin' => '123456', 'last_seen_at' => now()->subMinute()],
+            ['email' => 'rizky@warungops.id', 'name' => 'Rizky Pratama', 'phone' => '081355554444', 'pin' => '654321', 'last_seen_at' => now()->subHours(2)],
+            ['email' => 'dewi@warungops.id', 'name' => 'Dewi Lestari', 'phone' => '081577778888', 'pin' => '111222', 'last_seen_at' => now()->subMinutes(2)],
+            ['email' => 'agus@warungops.id', 'name' => 'Agus Setiawan', 'phone' => '081799990000', 'pin' => '333444', 'last_seen_at' => now()->subDay()],
         ];
 
         $cashiers = [];
@@ -115,6 +118,7 @@ class DatabaseSeeder extends Seeder
                     'password' => Hash::make('password123'),
                     ...User::pinAttributes($c['pin']),
                     'is_active' => true,
+                    'last_seen_at' => $c['last_seen_at'],
                     'email_verified_at' => now(),
                 ]
             );
@@ -164,21 +168,27 @@ class DatabaseSeeder extends Seeder
             );
         }
 
+        // Set active_booth_id untuk simulasi kasir sedang Online / jaga
+        $cashiers['siti@warungops.id']->update(['active_booth_id' => $booths['BOOTH-01']->id]);
+        $cashiers['dewi@warungops.id']->update(['active_booth_id' => $booths['BOOTH-03']->id]);
+        $cashiers['rizky@warungops.id']->update(['active_booth_id' => null]);
+        $cashiers['agus@warungops.id']->update(['active_booth_id' => null]);
+
         // Penugasan Kasir per Booth
         $assignments = [
-            [$cashiers['siti@warungops.id'], $booths['BOOTH-01']],
-            [$cashiers['siti@warungops.id'], $booths['BOOTH-02']],
-            [$cashiers['rizky@warungops.id'], $booths['BOOTH-02']],
-            [$cashiers['dewi@warungops.id'], $booths['BOOTH-03']],
-            [$cashiers['dewi@warungops.id'], $booths['BOOTH-01']],
-            [$cashiers['agus@warungops.id'], $booths['BOOTH-04']],
-            [$cashiers['agus@warungops.id'], $booths['BOOTH-03']],
+            [$cashiers['siti@warungops.id'], $booths['BOOTH-01'], true, true],
+            [$cashiers['siti@warungops.id'], $booths['BOOTH-02'], true, true],
+            [$cashiers['rizky@warungops.id'], $booths['BOOTH-02'], true, false],
+            [$cashiers['dewi@warungops.id'], $booths['BOOTH-03'], true, true],
+            [$cashiers['dewi@warungops.id'], $booths['BOOTH-01'], false, true],
+            [$cashiers['agus@warungops.id'], $booths['BOOTH-04'], true, true],
+            [$cashiers['agus@warungops.id'], $booths['BOOTH-03'], true, false],
         ];
 
-        foreach ($assignments as [$user, $booth]) {
+        foreach ($assignments as [$user, $booth, $canRestock, $canExpense]) {
             UserBoothAssignment::updateOrCreate(
                 ['user_id' => $user->id, 'booth_id' => $booth->id],
-                ['can_restock' => true, 'can_record_expense' => true]
+                ['can_restock' => $canRestock, 'can_record_expense' => $canExpense]
             );
         }
 
@@ -250,11 +260,10 @@ class DatabaseSeeder extends Seeder
                     'quantity_base' => $row['wh_stock'],
                     'unit_cost' => $row['avg_cost'],
                     'reference_note' => 'Stok awal pembukaan gudang pusat',
-                    'created_at' => now()->subDays(25),
+                    'created_at' => now()->subDays(32),
                 ]);
             }
 
-            // Alokasi stok ke seluruh booth
             foreach ($booths as $code => $booth) {
                 $multiplier = match ($code) {
                     'BOOTH-01' => 1.0,
@@ -290,216 +299,26 @@ class DatabaseSeeder extends Seeder
         ];
 
         $menusSeed = [
-            // Makanan Utama
-            [
-                'sku' => 'MNU-MIEAYAM', 'category' => 'food', 'name' => 'Mie Ayam Jamur Spesial',
-                'description' => 'Mie telor kenyal dengan topping ayam fillet kecap, sawi hijau, bawang goreng, dan sambal bawang.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 18000,
-                'recipes' => [
-                    ['sku' => 'BHN-MIE', 'unit' => 'gr', 'qty' => 150, 'removable' => false],
-                    ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 70, 'removable' => false],
-                    ['sku' => 'BHN-SAWI', 'unit' => 'gr', 'qty' => 40, 'removable' => true],
-                    ['sku' => 'BHN-KECAP', 'unit' => 'ml', 'qty' => 15, 'removable' => true],
-                    ['sku' => 'BHN-BWGRG', 'unit' => 'gr', 'qty' => 5, 'removable' => true],
-                    ['sku' => 'BHN-SAMBAL', 'unit' => 'gr', 'qty' => 15, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-MIEBAKSO', 'category' => 'food', 'name' => 'Mie Ayam Bakso Komplit',
-                'description' => 'Mie ayam spesial ditambah 3 butir bakso sapi halus dan pangsit goreng.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 24000,
-                'recipes' => [
-                    ['sku' => 'BHN-MIE', 'unit' => 'gr', 'qty' => 150, 'removable' => false],
-                    ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 60, 'removable' => false],
-                    ['sku' => 'BHN-BAKSO', 'unit' => 'pcs', 'qty' => 3, 'removable' => true],
-                    ['sku' => 'BHN-PANGSIT', 'unit' => 'pcs', 'qty' => 1, 'removable' => true],
-                    ['sku' => 'BHN-SAWI', 'unit' => 'gr', 'qty' => 40, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-BAKSO', 'category' => 'food', 'name' => 'Bakso Sapi Kuah Kaldu',
-                'description' => '5 butir bakso sapi halus dengan soun, sawi hijau, dan taburan bawang goreng.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 20000,
-                'recipes' => [
-                    ['sku' => 'BHN-BAKSO', 'unit' => 'pcs', 'qty' => 5, 'removable' => false],
-                    ['sku' => 'BHN-SOUN', 'unit' => 'gr', 'qty' => 40, 'removable' => true],
-                    ['sku' => 'BHN-SAWI', 'unit' => 'gr', 'qty' => 30, 'removable' => true],
-                    ['sku' => 'BHN-BWGRG', 'unit' => 'gr', 'qty' => 5, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-GEPREK', 'category' => 'food', 'name' => 'Nasi Ayam Geprek Sambal Bawang',
-                'description' => 'Nasi putih pulen dengan ayam fillet krispi geprek sambal bawang pedas.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 22000,
-                'recipes' => [
-                    ['sku' => 'BHN-BERAS', 'unit' => 'gr', 'qty' => 120, 'removable' => false],
-                    ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 110, 'removable' => false],
-                    ['sku' => 'BHN-MINYAK', 'unit' => 'ml', 'qty' => 30, 'removable' => false],
-                    ['sku' => 'BHN-SAMBAL', 'unit' => 'gr', 'qty' => 30, 'removable' => true],
-                    ['sku' => 'BHN-BWGRG', 'unit' => 'gr', 'qty' => 5, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-NASGOR', 'category' => 'food', 'name' => 'Nasi Goreng Kampung Telur',
-                'description' => 'Nasi goreng kecap manis dengan suwiran ayam, telur, kol, sawi, dan kerupuk.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 21000,
-                'recipes' => [
-                    ['sku' => 'BHN-BERAS', 'unit' => 'gr', 'qty' => 140, 'removable' => false],
-                    ['sku' => 'BHN-TELUR', 'unit' => 'pcs', 'qty' => 1, 'removable' => true],
-                    ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 45, 'removable' => false],
-                    ['sku' => 'BHN-KECAP', 'unit' => 'ml', 'qty' => 20, 'removable' => true],
-                    ['sku' => 'BHN-MINYAK', 'unit' => 'ml', 'qty' => 20, 'removable' => false],
-                    ['sku' => 'BHN-KOL', 'unit' => 'gr', 'qty' => 25, 'removable' => true],
-                    ['sku' => 'ADD-KERUPUK', 'unit' => 'pcs', 'qty' => 1, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-NASGOR-SP', 'category' => 'food', 'name' => 'Nasi Goreng Sapi Lada Hitam',
-                'description' => 'Nasi goreng spesial dengan irisan daging sapi gurih dan telur mata sapi.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 28000,
-                'recipes' => [
-                    ['sku' => 'BHN-BERAS', 'unit' => 'gr', 'qty' => 140, 'removable' => false],
-                    ['sku' => 'BHN-SAPI', 'unit' => 'gr', 'qty' => 65, 'removable' => false],
-                    ['sku' => 'BHN-TELUR', 'unit' => 'pcs', 'qty' => 1, 'removable' => true],
-                    ['sku' => 'BHN-KECAP', 'unit' => 'ml', 'qty' => 15, 'removable' => true],
-                    ['sku' => 'BHN-MINYAK', 'unit' => 'ml', 'qty' => 20, 'removable' => false],
-                ],
-            ],
-            [
-                'sku' => 'MNU-SOTO', 'category' => 'food', 'name' => 'Soto Ayam Lamongan + Nasi',
-                'description' => 'Soto kuah kuning gurih dengan soun, kol, ayam suwir, dan taburan bawang goreng.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 20000,
-                'recipes' => [
-                    ['sku' => 'BHN-BERAS', 'unit' => 'gr', 'qty' => 100, 'removable' => false],
-                    ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 65, 'removable' => false],
-                    ['sku' => 'BHN-BUMBU-ST', 'unit' => 'gr', 'qty' => 25, 'removable' => false],
-                    ['sku' => 'BHN-SOUN', 'unit' => 'gr', 'qty' => 30, 'removable' => true],
-                    ['sku' => 'BHN-KOL', 'unit' => 'gr', 'qty' => 30, 'removable' => true],
-                    ['sku' => 'BHN-BWGRG', 'unit' => 'gr', 'qty' => 5, 'removable' => true],
-                ],
-            ],
-
-            // Ready Batch
-            [
-                'sku' => 'MNU-UNGKEP', 'category' => 'batch', 'name' => 'Ayam Ungkep Kuning Siap Saji',
-                'description' => 'Ayam fillet bumbu kuning rempah dimasak per batch siap saji.',
-                'fulfillment_type' => 'ready_batch', 'selling_price' => 20000,
-                'recipes' => [
-                    ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 130, 'removable' => false],
-                    ['sku' => 'BHN-BUMBU-ST', 'unit' => 'gr', 'qty' => 15, 'removable' => false],
-                    ['sku' => 'BHN-BWGRG', 'unit' => 'gr', 'qty' => 5, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-RICEBOWL', 'category' => 'batch', 'name' => 'Rice Bowl Ayam Kecap Pedas',
-                'description' => 'Porsi cepat saji nasi dengan tumisan ayam kecap manis pedas.',
-                'fulfillment_type' => 'ready_batch', 'selling_price' => 19000,
-                'recipes' => [
-                    ['sku' => 'BHN-BERAS', 'unit' => 'gr', 'qty' => 120, 'removable' => false],
-                    ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 80, 'removable' => false],
-                    ['sku' => 'BHN-KECAP', 'unit' => 'ml', 'qty' => 15, 'removable' => true],
-                    ['sku' => 'BHN-SAMBAL', 'unit' => 'gr', 'qty' => 10, 'removable' => true],
-                ],
-            ],
-
-            // Camilan
-            [
-                'sku' => 'MNU-DIMSUM', 'category' => 'snack', 'name' => 'Dimsum Ayam Jamur (Isi 4)',
-                'description' => '4 pcs dimsum ayam jamur kukus hangat dengan sambal bawang.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 16000,
-                'recipes' => [
-                    ['sku' => 'BHN-DIMSUM', 'unit' => 'pcs', 'qty' => 4, 'removable' => false],
-                    ['sku' => 'BHN-SAMBAL', 'unit' => 'gr', 'qty' => 15, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-PANGSIT-ISI', 'category' => 'snack', 'name' => 'Pangsit Goreng Krispi (Isi 5)',
-                'description' => '5 pcs pangsit goreng gurih renyah untuk teman makan.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 12000,
-                'recipes' => [
-                    ['sku' => 'BHN-PANGSIT', 'unit' => 'pcs', 'qty' => 5, 'removable' => false],
-                    ['sku' => 'BHN-SAMBAL', 'unit' => 'gr', 'qty' => 15, 'removable' => true],
-                ],
-            ],
-
-            // Minuman & Kopi
-            [
-                'sku' => 'MNU-KOPSU', 'category' => 'drink', 'name' => 'Es Kopi Susu Gula Aren',
-                'description' => 'Espresso house blend dipadu susu UHT full cream, gula aren organik, dan es kristal.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 18000,
-                'recipes' => [
-                    ['sku' => 'BHN-KOPI', 'unit' => 'gr', 'qty' => 18, 'removable' => false],
-                    ['sku' => 'BHN-SUSU', 'unit' => 'ml', 'qty' => 150, 'removable' => false],
-                    ['sku' => 'BHN-AREN', 'unit' => 'ml', 'qty' => 25, 'removable' => true],
-                    ['sku' => 'BHN-ES', 'unit' => 'gr', 'qty' => 120, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-AMERICANO', 'category' => 'drink', 'name' => 'Es Americano Classic',
-                'description' => 'Double shot espresso segar dengan air dingin dan es kristal.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 15000,
-                'recipes' => [
-                    ['sku' => 'BHN-KOPI', 'unit' => 'gr', 'qty' => 18, 'removable' => false],
-                    ['sku' => 'BHN-ES', 'unit' => 'gr', 'qty' => 140, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-MATCHA', 'category' => 'drink', 'name' => 'Es Matcha Latte Creamy',
-                'description' => 'Bubuk matcha Jepang premium dicampur susu UHT segar dan gula aren.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 22000,
-                'recipes' => [
-                    ['sku' => 'BHN-MATCHA', 'unit' => 'gr', 'qty' => 12, 'removable' => false],
-                    ['sku' => 'BHN-SUSU', 'unit' => 'ml', 'qty' => 160, 'removable' => false],
-                    ['sku' => 'BHN-AREN', 'unit' => 'ml', 'qty' => 20, 'removable' => true],
-                    ['sku' => 'BHN-ES', 'unit' => 'gr', 'qty' => 120, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-ESTEH', 'category' => 'drink', 'name' => 'Es Teh Melati Manis',
-                'description' => 'Seduhan teh melati wangi dengan gula aren dan es batu kristal.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 8000,
-                'recipes' => [
-                    ['sku' => 'BHN-TEH', 'unit' => 'gr', 'qty' => 8, 'removable' => false],
-                    ['sku' => 'BHN-AREN', 'unit' => 'ml', 'qty' => 20, 'removable' => true],
-                    ['sku' => 'BHN-ES', 'unit' => 'gr', 'qty' => 120, 'removable' => true],
-                ],
-            ],
-            [
-                'sku' => 'MNU-LEMONTEA', 'category' => 'drink', 'name' => 'Es Lemon Tea Segar',
-                'description' => 'Teh melati dingin berpadu dengan perasan sirup lemon segar.',
-                'fulfillment_type' => 'made_to_order', 'selling_price' => 12000,
-                'recipes' => [
-                    ['sku' => 'BHN-TEH', 'unit' => 'gr', 'qty' => 8, 'removable' => false],
-                    ['sku' => 'BHN-LEMON', 'unit' => 'ml', 'qty' => 25, 'removable' => true],
-                    ['sku' => 'BHN-ES', 'unit' => 'gr', 'qty' => 120, 'removable' => true],
-                ],
-            ],
-
-            // Retail & Kemasan
-            [
-                'sku' => 'MNU-AQUA', 'category' => 'retail', 'name' => 'Air Mineral Botol 600ml',
-                'description' => 'Air mineral kemasan botol dingin atau suhu ruang.',
-                'fulfillment_type' => 'direct_retail', 'selling_price' => 5000,
-                'recipes' => [['sku' => 'RTL-AQUA', 'unit' => 'pcs', 'qty' => 1, 'removable' => false]],
-            ],
-            [
-                'sku' => 'MNU-TEHKOTAK', 'category' => 'retail', 'name' => 'Teh Kotak 300ml',
-                'description' => 'Teh kemasan kotak dingin siap minum.',
-                'fulfillment_type' => 'direct_retail', 'selling_price' => 6000,
-                'recipes' => [['sku' => 'RTL-TEHBOTOL', 'unit' => 'pcs', 'qty' => 1, 'removable' => false]],
-            ],
-            [
-                'sku' => 'MNU-ROTI', 'category' => 'retail', 'name' => 'Roti Sobek Cokelat',
-                'description' => 'Roti manis kemasan isi cokelat.',
-                'fulfillment_type' => 'direct_retail', 'selling_price' => 10000,
-                'recipes' => [['sku' => 'RTL-ROTI', 'unit' => 'pcs', 'qty' => 1, 'removable' => false]],
-            ],
-            [
-                'sku' => 'MNU-KERIPIK', 'category' => 'retail', 'name' => 'Keripik Singkong Balado',
-                'description' => 'Keripik singkong pedas manis kemasan 100gr.',
-                'fulfillment_type' => 'direct_retail', 'selling_price' => 12000,
-                'recipes' => [['sku' => 'RTL-KERIPIK', 'unit' => 'pcs', 'qty' => 1, 'removable' => false]],
-            ],
+            ['sku' => 'MNU-MIEAYAM', 'category' => 'food', 'name' => 'Mie Ayam Jamur Spesial', 'description' => 'Mie telor kenyal dengan topping ayam fillet kecap, sawi hijau, bawang goreng, dan sambal bawang.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 18000, 'recipes' => [['sku' => 'BHN-MIE', 'unit' => 'gr', 'qty' => 150, 'removable' => false], ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 70, 'removable' => false], ['sku' => 'BHN-SAWI', 'unit' => 'gr', 'qty' => 40, 'removable' => true], ['sku' => 'BHN-KECAP', 'unit' => 'ml', 'qty' => 15, 'removable' => true], ['sku' => 'BHN-BWGRG', 'unit' => 'gr', 'qty' => 5, 'removable' => true], ['sku' => 'BHN-SAMBAL', 'unit' => 'gr', 'qty' => 15, 'removable' => true]]],
+            ['sku' => 'MNU-MIEBAKSO', 'category' => 'food', 'name' => 'Mie Ayam Bakso Komplit', 'description' => 'Mie ayam spesial ditambah 3 butir bakso sapi halus dan pangsit goreng.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 24000, 'recipes' => [['sku' => 'BHN-MIE', 'unit' => 'gr', 'qty' => 150, 'removable' => false], ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 60, 'removable' => false], ['sku' => 'BHN-BAKSO', 'unit' => 'pcs', 'qty' => 3, 'removable' => true], ['sku' => 'BHN-PANGSIT', 'unit' => 'pcs', 'qty' => 1, 'removable' => true], ['sku' => 'BHN-SAWI', 'unit' => 'gr', 'qty' => 40, 'removable' => true]]],
+            ['sku' => 'MNU-BAKSO', 'category' => 'food', 'name' => 'Bakso Sapi Kuah Kaldu', 'description' => '5 butir bakso sapi halus dengan soun, sawi hijau, dan taburan bawang goreng.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 20000, 'recipes' => [['sku' => 'BHN-BAKSO', 'unit' => 'pcs', 'qty' => 5, 'removable' => false], ['sku' => 'BHN-SOUN', 'unit' => 'gr', 'qty' => 40, 'removable' => true], ['sku' => 'BHN-SAWI', 'unit' => 'gr', 'qty' => 30, 'removable' => true], ['sku' => 'BHN-BWGRG', 'unit' => 'gr', 'qty' => 5, 'removable' => true]]],
+            ['sku' => 'MNU-GEPREK', 'category' => 'food', 'name' => 'Nasi Ayam Geprek Sambal Bawang', 'description' => 'Nasi putih pulen dengan ayam fillet krispi geprek sambal bawang pedas.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 22000, 'recipes' => [['sku' => 'BHN-BERAS', 'unit' => 'gr', 'qty' => 120, 'removable' => false], ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 110, 'removable' => false], ['sku' => 'BHN-MINYAK', 'unit' => 'ml', 'qty' => 30, 'removable' => false], ['sku' => 'BHN-SAMBAL', 'unit' => 'gr', 'qty' => 30, 'removable' => true], ['sku' => 'BHN-BWGRG', 'unit' => 'gr', 'qty' => 5, 'removable' => true]]],
+            ['sku' => 'MNU-NASGOR', 'category' => 'food', 'name' => 'Nasi Goreng Kampung Telur', 'description' => 'Nasi goreng kecap manis dengan suwiran ayam, telur, kol, sawi, dan kerupuk.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 21000, 'recipes' => [['sku' => 'BHN-BERAS', 'unit' => 'gr', 'qty' => 140, 'removable' => false], ['sku' => 'BHN-TELUR', 'unit' => 'pcs', 'qty' => 1, 'removable' => true], ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 45, 'removable' => false], ['sku' => 'BHN-KECAP', 'unit' => 'ml', 'qty' => 20, 'removable' => true], ['sku' => 'BHN-MINYAK', 'unit' => 'ml', 'qty' => 20, 'removable' => false], ['sku' => 'BHN-KOL', 'unit' => 'gr', 'qty' => 25, 'removable' => true], ['sku' => 'ADD-KERUPUK', 'unit' => 'pcs', 'qty' => 1, 'removable' => true]]],
+            ['sku' => 'MNU-NASGOR-SP', 'category' => 'food', 'name' => 'Nasi Goreng Sapi Lada Hitam', 'description' => 'Nasi goreng spesial dengan irisan daging sapi gurih dan telur mata sapi.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 28000, 'recipes' => [['sku' => 'BHN-BERAS', 'unit' => 'gr', 'qty' => 140, 'removable' => false], ['sku' => 'BHN-SAPI', 'unit' => 'gr', 'qty' => 65, 'removable' => false], ['sku' => 'BHN-TELUR', 'unit' => 'pcs', 'qty' => 1, 'removable' => true], ['sku' => 'BHN-KECAP', 'unit' => 'ml', 'qty' => 15, 'removable' => true], ['sku' => 'BHN-MINYAK', 'unit' => 'ml', 'qty' => 20, 'removable' => false]]],
+            ['sku' => 'MNU-SOTO', 'category' => 'food', 'name' => 'Soto Ayam Lamongan + Nasi', 'description' => 'Soto kuah kuning gurih dengan soun, kol, ayam suwir, dan taburan bawang goreng.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 20000, 'recipes' => [['sku' => 'BHN-BERAS', 'unit' => 'gr', 'qty' => 100, 'removable' => false], ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 65, 'removable' => false], ['sku' => 'BHN-BUMBU-ST', 'unit' => 'gr', 'qty' => 25, 'removable' => false], ['sku' => 'BHN-SOUN', 'unit' => 'gr', 'qty' => 30, 'removable' => true], ['sku' => 'BHN-KOL', 'unit' => 'gr', 'qty' => 30, 'removable' => true], ['sku' => 'BHN-BWGRG', 'unit' => 'gr', 'qty' => 5, 'removable' => true]]],
+            ['sku' => 'MNU-UNGKEP', 'category' => 'batch', 'name' => 'Ayam Ungkep Kuning Siap Saji', 'description' => 'Ayam fillet bumbu kuning rempah dimasak per batch siap saji.', 'fulfillment_type' => 'ready_batch', 'selling_price' => 20000, 'recipes' => [['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 130, 'removable' => false], ['sku' => 'BHN-BUMBU-ST', 'unit' => 'gr', 'qty' => 15, 'removable' => false], ['sku' => 'BHN-BWGRG', 'unit' => 'gr', 'qty' => 5, 'removable' => true]]],
+            ['sku' => 'MNU-RICEBOWL', 'category' => 'batch', 'name' => 'Rice Bowl Ayam Kecap Pedas', 'description' => 'Porsi cepat saji nasi dengan tumisan ayam kecap manis pedas.', 'fulfillment_type' => 'ready_batch', 'selling_price' => 19000, 'recipes' => [['sku' => 'BHN-BERAS', 'unit' => 'gr', 'qty' => 120, 'removable' => false], ['sku' => 'BHN-AYAM', 'unit' => 'gr', 'qty' => 80, 'removable' => false], ['sku' => 'BHN-KECAP', 'unit' => 'ml', 'qty' => 15, 'removable' => true], ['sku' => 'BHN-SAMBAL', 'unit' => 'gr', 'qty' => 10, 'removable' => true]]],
+            ['sku' => 'MNU-DIMSUM', 'category' => 'snack', 'name' => 'Dimsum Ayam Jamur (Isi 4)', 'description' => '4 pcs dimsum ayam jamur kukus hangat dengan sambal bawang.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 16000, 'recipes' => [['sku' => 'BHN-DIMSUM', 'unit' => 'pcs', 'qty' => 4, 'removable' => false], ['sku' => 'BHN-SAMBAL', 'unit' => 'gr', 'qty' => 15, 'removable' => true]]],
+            ['sku' => 'MNU-PANGSIT-ISI', 'category' => 'snack', 'name' => 'Pangsit Goreng Krispi (Isi 5)', 'description' => '5 pcs pangsit goreng gurih renyah untuk teman makan.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 12000, 'recipes' => [['sku' => 'BHN-PANGSIT', 'unit' => 'pcs', 'qty' => 5, 'removable' => false], ['sku' => 'BHN-SAMBAL', 'unit' => 'gr', 'qty' => 15, 'removable' => true]]],
+            ['sku' => 'MNU-KOPSU', 'category' => 'drink', 'name' => 'Es Kopi Susu Gula Aren', 'description' => 'Espresso house blend dipadu susu UHT full cream, gula aren organik, dan es kristal.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 18000, 'recipes' => [['sku' => 'BHN-KOPI', 'unit' => 'gr', 'qty' => 18, 'removable' => false], ['sku' => 'BHN-SUSU', 'unit' => 'ml', 'qty' => 150, 'removable' => false], ['sku' => 'BHN-AREN', 'unit' => 'ml', 'qty' => 25, 'removable' => true], ['sku' => 'BHN-ES', 'unit' => 'gr', 'qty' => 120, 'removable' => true]]],
+            ['sku' => 'MNU-AMERICANO', 'category' => 'drink', 'name' => 'Es Americano Classic', 'description' => 'Double shot espresso segar dengan air dingin dan es kristal.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 15000, 'recipes' => [['sku' => 'BHN-KOPI', 'unit' => 'gr', 'qty' => 18, 'removable' => false], ['sku' => 'BHN-ES', 'unit' => 'gr', 'qty' => 140, 'removable' => true]]],
+            ['sku' => 'MNU-MATCHA', 'category' => 'drink', 'name' => 'Es Matcha Latte Creamy', 'description' => 'Bubuk matcha Jepang premium dicampur susu UHT segar dan gula aren.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 22000, 'recipes' => [['sku' => 'BHN-MATCHA', 'unit' => 'gr', 'qty' => 12, 'removable' => false], ['sku' => 'BHN-SUSU', 'unit' => 'ml', 'qty' => 160, 'removable' => false], ['sku' => 'BHN-AREN', 'unit' => 'ml', 'qty' => 20, 'removable' => true], ['sku' => 'BHN-ES', 'unit' => 'gr', 'qty' => 120, 'removable' => true]]],
+            ['sku' => 'MNU-ESTEH', 'category' => 'drink', 'name' => 'Es Teh Melati Manis', 'description' => 'Seduhan teh melati wangi dengan gula aren dan es batu kristal.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 8000, 'recipes' => [['sku' => 'BHN-TEH', 'unit' => 'gr', 'qty' => 8, 'removable' => false], ['sku' => 'BHN-AREN', 'unit' => 'ml', 'qty' => 20, 'removable' => true], ['sku' => 'BHN-ES', 'unit' => 'gr', 'qty' => 120, 'removable' => true]]],
+            ['sku' => 'MNU-LEMONTEA', 'category' => 'drink', 'name' => 'Es Lemon Tea Segar', 'description' => 'Teh melati dingin berpadu dengan perasan sirup lemon segar.', 'fulfillment_type' => 'made_to_order', 'selling_price' => 12000, 'recipes' => [['sku' => 'BHN-TEH', 'unit' => 'gr', 'qty' => 8, 'removable' => false], ['sku' => 'BHN-LEMON', 'unit' => 'ml', 'qty' => 25, 'removable' => true], ['sku' => 'BHN-ES', 'unit' => 'gr', 'qty' => 120, 'removable' => true]]],
+            ['sku' => 'MNU-AQUA', 'category' => 'retail', 'name' => 'Air Mineral Botol 600ml', 'description' => 'Air mineral kemasan botol dingin atau suhu ruang.', 'fulfillment_type' => 'direct_retail', 'selling_price' => 5000, 'recipes' => [['sku' => 'RTL-AQUA', 'unit' => 'pcs', 'qty' => 1, 'removable' => false]]],
+            ['sku' => 'MNU-TEHKOTAK', 'category' => 'retail', 'name' => 'Teh Kotak 300ml', 'description' => 'Teh kemasan kotak dingin siap minum.', 'fulfillment_type' => 'direct_retail', 'selling_price' => 6000, 'recipes' => [['sku' => 'RTL-TEHBOTOL', 'unit' => 'pcs', 'qty' => 1, 'removable' => false]]],
+            ['sku' => 'MNU-ROTI', 'category' => 'retail', 'name' => 'Roti Sobek Cokelat', 'description' => 'Roti manis kemasan isi cokelat.', 'fulfillment_type' => 'direct_retail', 'selling_price' => 10000, 'recipes' => [['sku' => 'RTL-ROTI', 'unit' => 'pcs', 'qty' => 1, 'removable' => false]]],
+            ['sku' => 'MNU-KERIPIK', 'category' => 'retail', 'name' => 'Keripik Singkong Balado', 'description' => 'Keripik singkong pedas manis kemasan 100gr.', 'fulfillment_type' => 'direct_retail', 'selling_price' => 12000, 'recipes' => [['sku' => 'RTL-KERIPIK', 'unit' => 'pcs', 'qty' => 1, 'removable' => false]]],
         ];
 
         $menus = [];
@@ -537,7 +356,6 @@ class DatabaseSeeder extends Seeder
             $menus[$mData['sku']] = $menu->fresh('recipes.ingredient');
         }
 
-        // Ready-batch initial portions di semua booth
         foreach ($booths as $booth) {
             BoothReadyMenu::updateOrCreate(
                 ['booth_id' => $booth->id, 'menu_id' => $menus['MNU-UNGKEP']->id],
@@ -550,17 +368,25 @@ class DatabaseSeeder extends Seeder
         }
 
         // ====================================================================
-        // 7. OPERATIONAL NOTES (8 CATATAN REALISTIS UNTUK SEMANTIC SEARCH)
+        // 7. OPERATIONAL NOTES (12 CATATAN + PENGINGAT / ALARM KALENDER)
         // ====================================================================
+        $now = Carbon::now();
         $notesSeed = [
-            ['booth' => null, 'category' => 'supplier_info', 'title' => 'Supplier Ayam Fillet (Pak Hendra)', 'content' => 'Order ayam fillet minimal H-1 sebelum jam 17:00 WIB via WA 0812-1111-2222. Harga kontrak Rp 55.000/kg minimal 20 kg.', 'is_resolved' => false],
-            ['booth' => null, 'category' => 'supplier_info', 'title' => 'Supplier Biji Kopi House Blend', 'content' => 'Roastery Nusantara Jl. Fatmawati. Lead time 2 hari kerja, minimal ambil 10 bks (5 kg) harga Rp 90.000/bks.', 'is_resolved' => false],
-            ['booth' => $booths['BOOTH-01']->id, 'category' => 'shopping_list', 'title' => 'Belanja Gas LPG 3kg & Paper Bowl Booth Kemang', 'content' => 'Stok paper bowl 650ml tinggal 1 selop. Beli 4 selop plus isi ulang gas 3kg untuk dapur Kemang.', 'is_resolved' => false],
-            ['booth' => $booths['BOOTH-02']->id, 'category' => 'shopping_list', 'title' => 'Kebutuhan Cup 16oz & Sedotan Stasiun Tebet', 'content' => 'Cup plastik 16oz dan tutup datar menipis saat jam sibuk pagi. Segera kirim dari gudang.', 'is_resolved' => false],
-            ['booth' => null, 'category' => 'recipe_note', 'title' => 'Standar Kalibrasi Es Kopi Susu Gula Aren', 'content' => 'Gunakan 18 gr espresso double shot, 25 ml gula aren, dan 150 ml susu UHT dingin agar rasa manis seimbang.', 'is_resolved' => true],
-            ['booth' => null, 'category' => 'recipe_note', 'title' => 'SOP Penyimpanan Daging Sapi & Bakso', 'content' => 'Simpan di chiller suhu 0–4°C maksimal 3 hari. Daging sapi iris harus terpisah dari ayam mentah.', 'is_resolved' => true],
-            ['booth' => $booths['BOOTH-03']->id, 'category' => 'general_ops', 'title' => 'Evaluasi Ramai Akhir Pekan Blok M', 'content' => 'Setiap Jumat–Minggu penjualan Mie Ayam Bakso dan Matcha Latte naik 40%. Tambah stok par level sebelum Jumat siang.', 'is_resolved' => false],
-            ['booth' => $booths['BOOTH-04']->id, 'category' => 'general_ops', 'title' => 'Jadwal Kebersihan Etalase Retail Cilandak', 'content' => 'Cek tanggal kedaluwarsa Roti Sobek dan Teh Kotak setiap hari Senin pagi.', 'is_resolved' => true],
+            // Alarm jatuh tempo (siap tes stacked floating pop-up di Owner)
+            ['booth' => $booths['BOOTH-01']->id, 'category' => 'shopping_list', 'title' => 'Reminder: Order Gas LPG 3kg Booth Kemang', 'content' => 'Stok gas cadangan tinggal 1 tabung. Segera pesan 4 tabung isi ulang sebelum jam makan siang.', 'is_resolved' => false, 'remind_at' => $now->copy()->subMinutes(10), 'is_reminded' => false],
+            ['booth' => $booths['BOOTH-02']->id, 'category' => 'supplier_info', 'title' => 'Reminder: Konfirmasi Pengiriman Kopi Tebet', 'content' => 'Hubungi Roastery Nusantara untuk pastikan 10 bks house blend dikirim hari ini.', 'is_resolved' => false, 'remind_at' => $now->copy()->subMinutes(5), 'is_reminded' => false],
+            // Alarm hari ini & mendatang (tampil rapi di Kalender Operasional)
+            ['booth' => null, 'category' => 'supplier_info', 'title' => 'Order Ayam Fillet Pak Hendra (H-1)', 'content' => 'Pesan minimal 25 kg ayam fillet dada via WA 0812-1111-2222 sebelum jam 17:00 WIB.', 'is_resolved' => false, 'remind_at' => $now->copy()->addHours(3), 'is_reminded' => false],
+            ['booth' => $booths['BOOTH-03']->id, 'category' => 'general_ops', 'title' => 'Briefing Evaluasi Shift Akhir Pekan Blok M', 'content' => 'Cek kesiapan stok Mie Ayam Bakso dan Matcha Latte menjelang lonjakan Jumat–Minggu.', 'is_resolved' => false, 'remind_at' => $now->copy()->addDay()->setTime(9, 0), 'is_reminded' => false],
+            ['booth' => $booths['BOOTH-04']->id, 'category' => 'general_ops', 'title' => 'Cek Expired Roti & Teh Kotak Cilandak', 'content' => 'Audit tanggal kedaluwarsa etalase retail setiap awal minggu.', 'is_resolved' => false, 'remind_at' => $now->copy()->addDays(2)->setTime(8, 30), 'is_reminded' => false],
+            ['booth' => null, 'category' => 'shopping_list', 'title' => 'Restock Kemasan Paper Bowl & Cup 16oz', 'content' => 'Beli 20 selop paper bowl 650ml dan 15 selop cup plastik 16oz untuk stok gudang pusat.', 'is_resolved' => false, 'remind_at' => $now->copy()->addDays(4)->setTime(10, 0), 'is_reminded' => false],
+            // Catatan biasa (tanpa alarm)
+            ['booth' => null, 'category' => 'supplier_info', 'title' => 'Kontak Supplier Daging Sapi Segar', 'content' => 'Pak Joko Pasar Minggu — WA 0813-4444-7777. Harga Rp125.000/kg, pengantaran subuh jam 05:30.', 'is_resolved' => false, 'remind_at' => null, 'is_reminded' => false],
+            ['booth' => $booths['BOOTH-01']->id, 'category' => 'shopping_list', 'title' => 'Daftar Belanja Tisu & Kresek Kemang', 'content' => 'Beli tisu wajah meja 6 pack dan kantong kresek takeaway ukuran 24 & 28.', 'is_resolved' => false, 'remind_at' => null, 'is_reminded' => false],
+            ['booth' => $booths['BOOTH-02']->id, 'category' => 'shopping_list', 'title' => 'Kebutuhan Tutup Datar Cup Stasiun Tebet', 'content' => 'Tutup datar cup 16oz sering cepat habis saat jam berangkat kerja.', 'is_resolved' => false, 'remind_at' => null, 'is_reminded' => false],
+            ['booth' => null, 'category' => 'recipe_note', 'title' => 'Standar Kalibrasi Es Kopi Susu Gula Aren', 'content' => 'Gunakan 18 gr espresso double shot, 25 ml gula aren, dan 150 ml susu UHT dingin agar rasa manis seimbang.', 'is_resolved' => true, 'remind_at' => null, 'is_reminded' => false],
+            ['booth' => null, 'category' => 'recipe_note', 'title' => 'SOP Penyimpanan Daging Sapi & Bakso', 'content' => 'Simpan di chiller suhu 0–4°C maksimal 3 hari. Daging sapi iris harus terpisah dari ayam mentah.', 'is_resolved' => true, 'remind_at' => null, 'is_reminded' => false],
+            ['booth' => $booths['BOOTH-03']->id, 'category' => 'general_ops', 'title' => 'Evaluasi Ramai Akhir Pekan Blok M', 'content' => 'Setiap Jumat–Minggu penjualan Mie Ayam Bakso dan Matcha Latte naik 40%. Tambah stok par level sebelum Jumat siang.', 'is_resolved' => false, 'remind_at' => null, 'is_reminded' => false],
         ];
 
         foreach ($notesSeed as $nData) {
@@ -571,12 +397,14 @@ class DatabaseSeeder extends Seeder
                     'category' => $nData['category'],
                     'content' => $nData['content'],
                     'is_resolved' => $nData['is_resolved'],
+                    'remind_at' => $nData['remind_at'],
+                    'is_reminded' => $nData['is_reminded'],
                 ]
             );
         }
 
         // ====================================================================
-        // 8. HISTORI 21 HARI HINGGA TANGGAL SEKARANG (2026-12-06 s/d 2026-12-26)
+        // 8. HISTORI 30 HARI HINGGA HARI INI (TRANSAKSI, EXPENSE, REKAP)
         // ====================================================================
         if (Transaction::count() === 0) {
             $menuList = array_values($menus);
@@ -604,14 +432,13 @@ class DatabaseSeeder extends Seeder
             ];
 
             $today = Carbon::today();
-            $startDate = $today->copy()->subDays(20)->startOfDay();
+            $startDate = $today->copy()->subDays(29)->startOfDay();
 
-            for ($dayOffset = 0; $dayOffset <= 20; $dayOffset++) {
+            for ($dayOffset = 0; $dayOffset <= 29; $dayOffset++) {
                 $currentDay = $startDate->copy()->addDays($dayOffset);
                 $isWeekend = in_array($currentDay->isoWeekday(), [6, 7], true);
 
                 foreach ($booths as $code => $booth) {
-                    // Simulasi 1 hari libur agar indikator is_holiday terlihat di rekap
                     if ($code === 'BOOTH-04' && $currentDay->isoWeekday() === 7) {
                         $recapService->syncDailyRecap($booth, $currentDay);
                         continue;
@@ -650,7 +477,6 @@ class DatabaseSeeder extends Seeder
                         );
                     }
 
-                    // 1-2 pengeluaran operasional harian per booth
                     $expCount = rand(1, 2);
                     for ($e = 0; $e < $expCount; $e++) {
                         $tpl = $expenseTemplates[array_rand($expenseTemplates)];
@@ -672,7 +498,7 @@ class DatabaseSeeder extends Seeder
                 }
             }
 
-            // Beberapa Held Bills (belum bayar) untuk demo POS Hold Bills Drawer
+            // Beberapa Held Bills untuk demo POS
             $this->seedSampleTransaction($booths['BOOTH-01'], $cashiers['siti@warungops.id'], $menus['MNU-MIEAYAM'], 2, $ingredients['BHN-TELUR'], $units['pcs'], now()->subMinutes(20), 'hold_unpaid', 'Meja 04 - Pak Andi', 'dine_in');
             $this->seedSampleTransaction($booths['BOOTH-01'], $cashiers['siti@warungops.id'], $menus['MNU-KOPSU'], 2, null, $units['pcs'], now()->subMinutes(10), 'hold_unpaid', 'Meja 07 - Ibu Rina', 'dine_in');
             $this->seedSampleTransaction($booths['BOOTH-03'], $cashiers['dewi@warungops.id'], $menus['MNU-GEPREK'], 1, $ingredients['BHN-SAMBAL'], $units['gr'], now()->subMinutes(15), 'hold_unpaid', 'Antrean #12 - Dimas', 'takeaway');
@@ -716,7 +542,164 @@ class DatabaseSeeder extends Seeder
         }
 
         // ====================================================================
-        // 10. SYNC 768-DIM VECTORS (AMAN OFFLINE DENGAN FALLBACK ZERO-VECTOR)
+        // 10. JADWAL SHIFT KASIR (35 HARI: H-14 s/d H+20) + OVERLAP 30 MENIT
+        // ====================================================================
+        if (CashierShift::count() === 0) {
+            $shiftPool = [
+                'BOOTH-01' => [$cashiers['siti@warungops.id'], $cashiers['dewi@warungops.id']],
+                'BOOTH-02' => [$cashiers['rizky@warungops.id'], $cashiers['siti@warungops.id']],
+                'BOOTH-03' => [$cashiers['dewi@warungops.id'], $cashiers['agus@warungops.id']],
+                'BOOTH-04' => [$cashiers['agus@warungops.id']],
+            ];
+
+            $shiftStart = Carbon::today()->subDays(14);
+
+            for ($d = 0; $d < 35; $d++) {
+                $date = $shiftStart->copy()->addDays($d);
+                $dateStr = $date->toDateString();
+
+                foreach ($shiftPool as $code => $assignedCashiers) {
+                    $booth = $booths[$code];
+
+                    // BOOTH-04 libur tiap hari Minggu
+                    if ($code === 'BOOTH-04' && $date->isoWeekday() === 7) {
+                        CashierShift::create([
+                            'owner_id' => $owner->id,
+                            'booth_id' => $booth->id,
+                            'user_id' => $assignedCashiers[0]->id,
+                            'shift_date' => $dateStr,
+                            'shift_number' => 1,
+                            'start_time' => '09:00:00',
+                            'end_time' => '17:00:00',
+                            'status' => 'off',
+                            'original_user_id' => null,
+                            'notes' => 'Libur rutin hari Minggu',
+                        ]);
+                        continue;
+                    }
+
+                    // 2 shift dengan handover overlap 30 menit (Shift 1: 08:00-13:30, Shift 2: 13:00-18:30)
+                    $count = count($assignedCashiers);
+                    $shiftTimes = $count > 1
+                        ? [
+                            [1, '08:00:00', '13:30:00'],
+                            [2, '13:00:00', '18:30:00'],
+                        ]
+                        : [
+                            [1, '09:00:00', '17:00:00'],
+                        ];
+
+                    foreach ($shiftTimes as $idx => [$shiftNo, $sTime, $eTime]) {
+                        $cashier = $assignedCashiers[($d + $idx) % $count];
+
+                        CashierShift::create([
+                            'owner_id' => $owner->id,
+                            'booth_id' => $booth->id,
+                            'user_id' => $cashier->id,
+                            'shift_date' => $dateStr,
+                            'shift_number' => $shiftNo,
+                            'start_time' => $sTime,
+                            'end_time' => $eTime,
+                            'status' => 'scheduled',
+                            'original_user_id' => null,
+                            'notes' => $count > 1 ? 'Overlap serah terima 30 menit' : 'Shift tunggal reguler',
+                        ]);
+                    }
+                }
+            }
+
+            // ====================================================================
+            // 11. DEMO IZIN TERENCANA, IZIN MENDADAK (TUKAR SHIFT), & LIBUR
+            // ====================================================================
+            // A. Izin mendadak (swapped) di BOOTH-01 hari ini
+            $swapShift = CashierShift::where('booth_id', $booths['BOOTH-01']->id)
+                ->where('shift_date', Carbon::today()->toDateString())
+                ->where('shift_number', 1)
+                ->first();
+
+            if ($swapShift) {
+                $originalUserId = $swapShift->user_id;
+                $replacement = $originalUserId === $cashiers['siti@warungops.id']->id
+                    ? $cashiers['dewi@warungops.id']
+                    : $cashiers['siti@warungops.id'];
+
+                $swapShift->update([
+                    'original_user_id' => $originalUserId,
+                    'user_id' => $replacement->id,
+                    'status' => 'swapped',
+                    'notes' => 'Tukar shift mendadak karena urusan keluarga',
+                ]);
+
+                ShiftLeaveRecord::create([
+                    'owner_id' => $owner->id,
+                    'cashier_shift_id' => $swapShift->id,
+                    'user_id' => $originalUserId,
+                    'leave_type' => 'sudden',
+                    'reason' => 'Urusan keluarga mendadak pagi hari',
+                    'swap_with_user_id' => $replacement->id,
+                    'booth_stability_note' => 'Booth aman — digantikan kasir terdaftar di BOOTH-01',
+                    'recorded_by' => $owner->id,
+                ]);
+            }
+
+            // B. Izin terencana (leave) di BOOTH-02 pada H+8
+            $plannedShift = CashierShift::where('booth_id', $booths['BOOTH-02']->id)
+                ->where('shift_date', Carbon::today()->addDays(8)->toDateString())
+                ->where('shift_number', 1)
+                ->first();
+
+            if ($plannedShift) {
+                $plannedShift->update([
+                    'status' => 'leave',
+                    'notes' => 'Izin terencana >= H-7 (acara keluarga)',
+                ]);
+
+                ShiftLeaveRecord::create([
+                    'owner_id' => $owner->id,
+                    'cashier_shift_id' => $plannedShift->id,
+                    'user_id' => $plannedShift->user_id,
+                    'leave_type' => 'planned',
+                    'reason' => 'Pengajuan izin acara keluarga (> 7 hari sebelumnya)',
+                    'swap_with_user_id' => null,
+                    'booth_stability_note' => 'Booth aman — masih ada cadangan kasir aktif di BOOTH-02',
+                    'recorded_by' => $owner->id,
+                ]);
+            }
+
+            // C. Izin mendadak (swapped) di BOOTH-03 pada H+1 (besok)
+            $tomorrowSwap = CashierShift::where('booth_id', $booths['BOOTH-03']->id)
+                ->where('shift_date', Carbon::today()->addDay()->toDateString())
+                ->where('shift_number', 2)
+                ->first();
+
+            if ($tomorrowSwap) {
+                $origId = $tomorrowSwap->user_id;
+                $rep = $origId === $cashiers['dewi@warungops.id']->id
+                    ? $cashiers['agus@warungops.id']
+                    : $cashiers['dewi@warungops.id'];
+
+                $tomorrowSwap->update([
+                    'original_user_id' => $origId,
+                    'user_id' => $rep->id,
+                    'status' => 'swapped',
+                    'notes' => 'Tukar shift besok sore',
+                ]);
+
+                ShiftLeaveRecord::create([
+                    'owner_id' => $owner->id,
+                    'cashier_shift_id' => $tomorrowSwap->id,
+                    'user_id' => $origId,
+                    'leave_type' => 'sudden',
+                    'reason' => 'Kontrol kesehatan mendadak',
+                    'swap_with_user_id' => $rep->id,
+                    'booth_stability_note' => 'Booth aman — pengganti terdaftar di BOOTH-03',
+                    'recorded_by' => $owner->id,
+                ]);
+            }
+        }
+
+        // ====================================================================
+        // 12. SYNC 768-DIM VECTORS (AMAN OFFLINE DENGAN FALLBACK ZERO-VECTOR)
         // ====================================================================
         foreach (Ingredient::all() as $ing) {
             $embeddingService->syncModelEmbedding($ing);

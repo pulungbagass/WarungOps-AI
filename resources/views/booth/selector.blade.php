@@ -42,7 +42,7 @@
                     <div class="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs tabular-nums whitespace-nowrap">
                         <div>
                             <div class="text-[10px] uppercase text-slate-400 font-semibold">Omzet Hari Ini</div>
-                            <div class="font-bold text-slate-900 mt-0.5">Rp {{ number_format($rev, 0, ',', '.') }}</div>
+                            <div class="font-bold text-slate-900 mt-0.5">Rp{{ number_format($rev, 0, ',', '.') }}</div>
                         </div>
                         <div>
                             <div class="text-[10px] uppercase text-slate-400 font-semibold">Mode</div>

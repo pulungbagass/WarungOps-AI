@@ -86,7 +86,8 @@
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
             <div class="text-xs font-medium text-slate-500">Total Bahan Dianalisis</div>
-            <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">{{ $stats['total_items'] }} Item</div>
+            <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums"
+                 x-data="animatedNumber({{ (int) $stats['total_items'] }}, '', ' Item')" x-text="formatted">{{ $stats['total_items'] }} Item</div>
             <div class="mt-1 text-[11px] text-slate-500">{{ $selectedBooth ? $selectedBooth->name : 'Semua Booth Aktif' }}</div>
         </div>
 
@@ -101,7 +102,8 @@
 
         <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
             <div class="text-xs font-medium text-slate-500">Stok di Bawah Par Level</div>
-            <div class="mt-1 text-2xl font-bold tabular-nums {{ $stats['below_par_count'] > 0 ? 'text-rose-600' : 'text-emerald-600' }}">
+            <div class="mt-1 text-2xl font-bold tabular-nums {{ $stats['below_par_count'] > 0 ? 'text-rose-600' : 'text-emerald-600' }}"
+                 x-data="animatedNumber({{ (int) $stats['below_par_count'] }}, '', ' Item')" x-text="formatted">
                 {{ $stats['below_par_count'] }} Item
             </div>
             <div class="mt-1 text-[11px] text-slate-500">Perlu restock dari Gudang</div>

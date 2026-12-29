@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 import { registerStores } from './copilot-store';
 import { startSpaNavigator } from './spa-navigator';
 import { registerUi, notify, askConfirm, copyText, consumeFlash, startConfirmGuard } from './ui-kit';
+import { registerUiPolish, initScrollReveal } from './ui-polish';
 
 window.Alpine = Alpine;
 
@@ -36,6 +37,7 @@ window.addEventListener('beforeunload', () => window.warungOpsCharts.destroyAll(
 
 registerStores(Alpine);
 registerUi(Alpine);
+registerUiPolish(Alpine);
 startConfirmGuard();
 
 // API global ringkas untuk semua halaman (toast, konfirmasi, salin)
@@ -47,6 +49,8 @@ window.WarungOps = Object.assign(window.WarungOps || {}, {
 
 Alpine.start();
 consumeFlash(document);
+initScrollReveal();
+document.addEventListener('warungops:navigated', () => initScrollReveal());
 
 // Router SPA dimulai setelah Alpine siap agar $store & komponen tersedia saat navigasi pertama.
 startSpaNavigator();

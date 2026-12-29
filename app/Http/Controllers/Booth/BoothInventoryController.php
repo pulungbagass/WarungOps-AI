@@ -153,8 +153,8 @@ class BoothInventoryController extends Controller
 
             $total = $result['total_variance_cost'];
             $label = $total > 0
-                ? 'Total kerugian selisih: Rp '.number_format($total, 0, ',', '.')
-                : ($total < 0 ? 'Total surplus: Rp '.number_format(abs($total), 0, ',', '.') : 'Tidak ada selisih biaya');
+                ? 'Total kerugian selisih: Rp'.number_format($total, 0, ',', '.')
+                : ($total < 0 ? 'Total surplus: Rp'.number_format(abs($total), 0, ',', '.') : 'Tidak ada selisih biaya');
 
             return back()->with('success', "Stok opname {$result['records']} bahan tersimpan. {$label}.");
         } catch (Throwable $e) {

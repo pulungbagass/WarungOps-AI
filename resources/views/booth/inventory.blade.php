@@ -296,7 +296,7 @@
                                     {{ $v > 0 ? '+' : ($v < 0 ? '−' : '') }}{{ $o->variance_display }}
                                 </td>
                                 <td class="px-4 py-2 text-right tabular-nums whitespace-nowrap {{ (float) $o->variance_cost > 0 ? 'text-rose-600' : 'text-slate-600' }}">
-                                    Rp {{ number_format((float) $o->variance_cost, 0, ',', '.') }}
+                                    Rp{{ number_format((float) $o->variance_cost, 0, ',', '.') }}
                                 </td>
                                 <td class="px-4 py-2 text-slate-500">{{ $o->reason ?: '—' }}</td>
                                 <td class="px-4 py-2 text-slate-500">{{ $o->recorder?->name }}</td>
@@ -326,7 +326,7 @@
                 totalCost() { return this.rows.filter(r => this.isFilled(r)).reduce((s, r) => s + this.cost(r), 0); },
                 fmtDiff(row) { const d = this.diff(row); return (d > 0 ? '+' : (d < 0 ? '−' : '')) + Math.abs(d).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' ' + row.base_symbol; },
                 fmtCost(row) { return this.fmtMoney(this.cost(row)); },
-                fmtMoney(v) { return (v < 0 ? '−' : '') + 'Rp ' + Math.abs(Math.round(v)).toLocaleString('id-ID'); },
+                fmtMoney(v) { return (v < 0 ? '−' : '') + 'Rp' + Math.abs(Math.round(v)).toLocaleString('id-ID'); },
             };
         }
     </script>
