@@ -16,6 +16,7 @@ use App\Services\PosCheckoutService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
 
@@ -200,11 +201,11 @@ class PosController extends Controller
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
             'amount_paid' => ['nullable', 'numeric', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.menu_id' => ['required', 'exists:menus,id'],
+            'items.*.menu_id' => ['required', Rule::exists('menus', 'id')->where('owner_id', $booth->owner_id)],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.notes' => ['nullable', 'string', 'max:255'],
             'items.*.modifiers' => ['nullable', 'array'],
-            'items.*.modifiers.*.ingredient_id' => ['required', 'exists:ingredients,id'],
+            'items.*.modifiers.*.ingredient_id' => ['required', Rule::exists('ingredients', 'id')->where('owner_id', $booth->owner_id)],
             'items.*.modifiers.*.modifier_type' => ['required', 'in:add_on,less_on'],
             'items.*.modifiers.*.input_unit_id' => ['required', 'exists:units,id'],
             'items.*.modifiers.*.input_quantity' => ['required', 'numeric', 'gt:0'],

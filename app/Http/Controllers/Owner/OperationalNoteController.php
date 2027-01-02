@@ -9,6 +9,7 @@ use App\Services\OperationalNoteService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class OperationalNoteController extends Controller
@@ -37,7 +38,7 @@ class OperationalNoteController extends Controller
         $owner = $request->user();
 
         $validated = $request->validate([
-            'booth_id' => ['nullable', 'exists:booths,id'],
+            'booth_id' => ['nullable', Rule::exists('booths', 'id')->where('owner_id', $owner->id)],
             'category' => ['required', 'in:shopping_list,supplier_info,recipe_note,general_ops'],
             'title' => ['required', 'string', 'max:150'],
             'content' => ['required', 'string'],
@@ -54,7 +55,7 @@ class OperationalNoteController extends Controller
         abort_unless((int) $note->owner_id === (int) $request->user()->id, 403);
 
         $validated = $request->validate([
-            'booth_id' => ['nullable', 'exists:booths,id'],
+            'booth_id' => ['nullable', Rule::exists('booths', 'id')->where('owner_id', $request->user()->id)],
             'category' => ['required', 'in:shopping_list,supplier_info,recipe_note,general_ops'],
             'title' => ['required', 'string', 'max:150'],
             'content' => ['required', 'string'],

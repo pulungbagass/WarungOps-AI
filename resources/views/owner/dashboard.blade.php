@@ -102,7 +102,7 @@
     <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-                <h2 class="text-base sm:text-lg font-bold text-slate-900">Ringkasan Jadwal &amp; Catatan </h2>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">Ringkasan Jadwal &amp; Catatan</h2>
                 <p class="text-xs text-slate-500">Pantau kasir bertugas, izin/tukar shift, dan pengingat operasional.</p>
             </div>
             <a href="{{ route('owner.calendar.index') }}"

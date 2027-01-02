@@ -84,6 +84,7 @@ class PosCheckoutService
                 $qty = max(1, (int) ($itemInput['quantity'] ?? 1));
                 /** @var Menu $menu */
                 $menu = Menu::with(['recipes.ingredient.baseUnit', 'recipes.ingredient.displayUnit'])
+                    ->where('owner_id', $booth->owner_id)
                     ->findOrFail($itemInput['menu_id']);
 
                 $recipeMap = $menu->recipes->keyBy('ingredient_id');
@@ -112,7 +113,9 @@ class PosCheckoutService
                     }
 
                     /** @var Ingredient $ingredient */
-                    $ingredient = Ingredient::with(['baseUnit', 'displayUnit'])->findOrFail($modInput['ingredient_id']);
+                    $ingredient = Ingredient::with(['baseUnit', 'displayUnit'])
+                        ->where('owner_id', $booth->owner_id)
+                        ->findOrFail($modInput['ingredient_id']);
                     $inputUnitId = (int) ($modInput['input_unit_id'] ?? $ingredient->base_unit_id);
                     $inputUnit = Unit::findOrFail($inputUnitId);
                     $inputQty = max(0.0001, (float) ($modInput['input_quantity'] ?? 1));

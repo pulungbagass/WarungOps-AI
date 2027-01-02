@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
 
@@ -75,12 +76,12 @@ class MenuController extends Controller
         $validated = $request->validate([
             'sku' => ['required', 'string', 'max:50', 'unique:menus,sku'],
             'name' => ['required', 'string', 'max:150'],
-            'category_id' => ['nullable', 'exists:menu_categories,id'],
+            'category_id' => ['nullable', Rule::exists('menu_categories', 'id')->where('owner_id', $owner->id)],
             'description' => ['nullable', 'string'],
             'fulfillment_type' => ['required', 'in:made_to_order,ready_batch,direct_retail'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             'recipes' => ['required', 'array', 'min:1'],
-            'recipes.*.ingredient_id' => ['required', 'exists:ingredients,id'],
+            'recipes.*.ingredient_id' => ['required', Rule::exists('ingredients', 'id')->where('owner_id', $owner->id)],
             'recipes.*.input_unit_id' => ['required', 'exists:units,id'],
             'recipes.*.input_quantity' => ['required', 'numeric', 'gt:0'],
             'recipes.*.is_removable' => ['nullable', 'boolean'],
@@ -133,13 +134,13 @@ class MenuController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
-            'category_id' => ['nullable', 'exists:menu_categories,id'],
+            'category_id' => ['nullable', Rule::exists('menu_categories', 'id')->where('owner_id', $owner->id)],
             'description' => ['nullable', 'string'],
             'fulfillment_type' => ['required', 'in:made_to_order,ready_batch,direct_retail'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
             'recipes' => ['required', 'array', 'min:1'],
-            'recipes.*.ingredient_id' => ['required', 'exists:ingredients,id'],
+            'recipes.*.ingredient_id' => ['required', Rule::exists('ingredients', 'id')->where('owner_id', $owner->id)],
             'recipes.*.input_unit_id' => ['required', 'exists:units,id'],
             'recipes.*.input_quantity' => ['required', 'numeric', 'gt:0'],
             'recipes.*.is_removable' => ['nullable', 'boolean'],
@@ -153,7 +154,7 @@ class MenuController extends Controller
                     'description' => $validated['description'] ?? null,
                     'fulfillment_type' => $validated['fulfillment_type'],
                     'selling_price' => $validated['selling_price'],
-                    'is_active' => (bool) ($validated['is_active'] ?? true),
+                    'is_active' => (bool) ($validated['is_active'] ?? false),
                 ]);
 
                 $menu->recipes()->delete();

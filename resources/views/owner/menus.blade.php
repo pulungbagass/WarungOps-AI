@@ -335,6 +335,7 @@
 
                 <template x-if="editingId">
                     <label class="flex items-center gap-2 text-xs font-medium text-slate-700">
+                        <input type="hidden" name="is_active" value="0">
                         <input type="checkbox" name="is_active" value="1" x-model="form.is_active" class="rounded border-slate-300 text-emerald-600">
                         Menu Aktif di POS Kasir
                     </label>
